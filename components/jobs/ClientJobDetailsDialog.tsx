@@ -19,7 +19,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { CommentSection } from "@/components/comments/CommentSection";
 import { FileUpload } from "@/components/attachments/FileUpload";
 import { AttachmentList } from "@/components/attachments/AttachmentList";
+
 import { Paperclip } from "lucide-react";
+import { TaskDetailsDialog } from "@/components/tasks/TaskDetailsDialog";
 
 interface ClientJobDetailsDialogProps {
     open: boolean;
@@ -41,6 +43,7 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
     const [rejectionComment, setRejectionComment] = useState("");
     const [activeCommentProcessId, setActiveCommentProcessId] = useState<string | null>(null);
     const [refreshAttachments, setRefreshAttachments] = useState(0);
+    const [selectedTask, setSelectedTask] = useState<any>(null);
 
     useEffect(() => {
         if (open && job) {
@@ -211,7 +214,10 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
                                                         <div className="p-3 space-y-2 bg-card">
                                                             {processTasks.length > 0 ? (
                                                                 processTasks.map((task: any) => (
-                                                                    <div key={task.id} className="flex justify-between items-center p-2 rounded-md border bg-background hover:bg-muted/50 transition-colors">
+                                                                    <div key={task.id}
+                                                                        className="flex justify-between items-center p-2 rounded-md border bg-background hover:bg-muted/50 transition-colors cursor-pointer"
+                                                                        onClick={() => setSelectedTask(task)}
+                                                                    >
                                                                         <div className="flex flex-col">
                                                                             <span className="text-sm font-medium">{task.task_name}</span>
                                                                             {task.task_assignments?.[0]?.employee && (
@@ -301,7 +307,7 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
                 )}
             </DialogContent>
 
-            {/* Nested Dialog for Comments */}
+            {/* Nested Dialog for Comments (Process Level) */}
             <Dialog open={!!activeCommentProcessId} onOpenChange={(open) => !open && setActiveCommentProcessId(null)}>
                 <DialogContent className="max-w-2xl">
                     <DialogHeader>
@@ -312,6 +318,16 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
                     )}
                 </DialogContent>
             </Dialog>
+
+            {/* Task Details Dialog */}
+            {selectedTask && (
+                <TaskDetailsDialog
+                    open={!!selectedTask}
+                    onClose={() => setSelectedTask(null)}
+                    task={selectedTask}
+                    viewMode="client"
+                />
+            )}
         </Dialog>
     );
 }

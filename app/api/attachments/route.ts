@@ -21,13 +21,7 @@ export async function GET(request: NextRequest) {
 
         let query = supabase
             .from('attachments')
-            .select(`
-                *,
-                uploader:uploaded_by (
-                    id,
-                    email
-                )
-            `) // Note: 'uploaded_by' links to auth.users, might not have 'email' directly accessible depending on permissions. 
+            .select('*')
             // Ideally we should link to employee/client/admin tables or just trust auth.users metadata if exposed.
             // For now, let's just get the attachment data. fetch uploader details separately if needed or via public profile view.
             .order('created_at', { ascending: false });

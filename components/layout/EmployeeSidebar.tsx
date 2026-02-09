@@ -12,7 +12,6 @@ const navigation = [
     { name: "Dashboard", href: "/employee_dashboard", icon: Home },
     { name: "My Tasks", href: "/employee_dashboard/tasks", icon: CheckSquare },
     { name: "Time Tracking", href: "/employee_dashboard/time-tracking", icon: Clock },
-    { name: "Processes", href: "/employee_dashboard/processes", icon: Workflow },
 ];
 
 export function EmployeeSidebar() {

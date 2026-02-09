@@ -12,7 +12,6 @@ const navigation = [
     { name: "Dashboard", href: "/client_dashboard", icon: Home },
     { name: "My Jobs", href: "/client_dashboard/jobs", icon: Briefcase },
     { name: "Time Reports", href: "/client_dashboard/time-reports", icon: BarChart3 },
-    { name: "Processes", href: "/client_dashboard/processes", icon: Workflow },
 ];
 
 export function ClientSidebar() {

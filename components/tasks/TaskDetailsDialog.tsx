@@ -11,13 +11,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { Calendar, User, Briefcase, Building2, Clock, Flag, FileText, Play, Square, Loader2, MoreVertical, CheckCircle2, Paperclip } from "lucide-react";
-import { useState, useEffect } from "react";
+import { Calendar, User, Briefcase, Building2, Clock, Flag, FileText, Play, Square, Loader2, MoreVertical, CheckCircle2, Paperclip, MessageSquare } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
 import { StopTimerDialog } from "./StopTimerDialog";
 import { SelectProcessDialog } from "./SelectProcessDialog";
 import { SelectSubtaskDialog } from "./SelectSubtaskDialog";
 import { FileUpload } from "@/components/attachments/FileUpload";
 import { AttachmentList } from "@/components/attachments/AttachmentList";
+import { CommentSection } from "@/components/comments/CommentSection";
 import { format } from "date-fns";
 import {
     DropdownMenu,
@@ -30,7 +31,7 @@ interface TaskDetailsDialogProps {
     open: boolean;
     onClose: () => void;
     task: any;
-    viewMode?: 'admin' | 'employee';
+    viewMode?: 'admin' | 'employee' | 'client';
     onUpdate?: () => void;
 }
 
@@ -62,7 +63,9 @@ export function TaskDetailsDialog({ open, onClose, task, viewMode = 'admin', onU
     const [localTask, setLocalTask] = useState<any>(null);
     const [expandedProcessId, setExpandedProcessId] = useState<string | null>(null);
     const [selectedProcessId, setSelectedProcessId] = useState<string | null>(null);
+
     const [refreshAttachments, setRefreshAttachments] = useState(0);
+    const commentsRef = useRef<HTMLDivElement>(null);
 
     const toggleProcessLogs = (processId: string) => {
         setExpandedProcessId(current => current === processId ? null : processId);
@@ -616,6 +619,12 @@ export function TaskDetailsDialog({ open, onClose, task, viewMode = 'admin', onU
                         </>
                     )}
 
+                    {/* Comments Section */}
+                    <div ref={commentsRef}>
+                        <CommentSection taskId={localTask.id} />
+                    </div>
+                    <Separator />
+
                     {/* Attachments Section */}
                     <div>
                         <div className="flex items-center gap-2 mb-4">
@@ -624,10 +633,12 @@ export function TaskDetailsDialog({ open, onClose, task, viewMode = 'admin', onU
                         </div>
                         <div className="space-y-4">
                             <AttachmentList taskId={localTask.id} refreshTrigger={refreshAttachments} />
-                            <FileUpload
-                                taskId={localTask.id}
-                                onUploadComplete={() => setRefreshAttachments(prev => prev + 1)}
-                            />
+                            {viewMode !== 'client' && (
+                                <FileUpload
+                                    taskId={localTask.id}
+                                    onUploadComplete={() => setRefreshAttachments(prev => prev + 1)}
+                                />
+                            )}
                         </div>
                     </div>
                     <Separator />
@@ -695,6 +706,12 @@ export function TaskDetailsDialog({ open, onClose, task, viewMode = 'admin', onU
                         ) : (
                             <p className="text-sm text-muted-foreground">No employees assigned</p>
                         )}
+                        <div className="mt-2">
+                            <Button variant="ghost" size="sm" onClick={() => commentsRef.current?.scrollIntoView({ behavior: 'smooth' })} className="pl-0 text-muted-foreground hover:text-primary">
+                                <MessageSquare className="h-4 w-4 mr-2" />
+                                Add Comment
+                            </Button>
+                        </div>
                     </div>
 
 
@@ -797,7 +814,6 @@ export function TaskDetailsDialog({ open, onClose, task, viewMode = 'admin', onU
                     processes={taskProcesses.map(tp => tp.process)}
                     loading={loading}
                 />
-
                 <SelectSubtaskDialog
                     open={showSubtaskDialog}
                     onClose={() => {
@@ -809,6 +825,6 @@ export function TaskDetailsDialog({ open, onClose, task, viewMode = 'admin', onU
                     taskName={localTask?.task_name}
                 />
             </DialogContent>
-        </Dialog >
+        </Dialog>
     );
 }
