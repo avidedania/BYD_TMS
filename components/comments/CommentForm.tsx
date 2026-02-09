@@ -1,0 +1,89 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { Loader2 } from "lucide-react";
+
+interface CommentFormProps {
+    taskId?: string;
+    jobId?: string;
+    jobProcessId?: string;
+    onCommentAdded: () => void;
+}
+
+export function CommentForm({ taskId, jobId, jobProcessId, onCommentAdded }: CommentFormProps) {
+    const { toast } = useToast();
+    const [comment, setComment] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+
+        if (!comment.trim()) {
+            toast({
+                title: "Error",
+                description: "Please enter a comment",
+                variant: "destructive",
+            });
+            return;
+        }
+
+        setLoading(true);
+
+        try {
+            const response = await fetch("/api/comments", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    task_id: taskId,
+                    job_id: jobId,
+                    job_process_id: jobProcessId,
+                    comment_text: comment,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!data.success) {
+                throw new Error(data.error || "Failed to add comment");
+            }
+
+            toast({
+                title: "Success",
+                description: "Comment added successfully",
+            });
+
+            setComment("");
+            onCommentAdded();
+        } catch (error: any) {
+            console.error("Error adding comment:", error);
+            toast({
+                title: "Error",
+                description: error.message || "Failed to add comment",
+                variant: "destructive",
+            });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <form onSubmit={handleSubmit} className="space-y-3">
+            <Textarea
+                placeholder="Add a comment..."
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                disabled={loading}
+                className="min-h-[80px] resize-none"
+            />
+            <div className="flex justify-end">
+                <Button type="submit" disabled={loading || !comment.trim()}>
+                    {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Add Comment
+                </Button>
+            </div>
+        </form>
+    );
+}

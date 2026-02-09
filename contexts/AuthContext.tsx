@@ -1,0 +1,112 @@
+"use client";
+
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+
+interface User {
+    id: string;
+    email: string;
+    full_name: string;
+    role: 'admin' | 'employee' | 'client';
+    company_name?: string; // For clients
+    department?: string; // For employees
+}
+
+interface AuthContextType {
+    user: User | null;
+    loading: boolean;
+    login: (email: string, role: 'admin' | 'employee' | 'client') => Promise<void>;
+    logout: () => void;
+    isAuthenticated: boolean;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+    const [user, setUser] = useState<User | null>(null);
+    const [loading, setLoading] = useState(true);
+    const router = useRouter();
+
+    // Check for existing session on mount
+    useEffect(() => {
+        const storedUser = localStorage.getItem('user');
+        if (storedUser) {
+            try {
+                setUser(JSON.parse(storedUser));
+            } catch (error) {
+                console.error('Error parsing stored user:', error);
+                localStorage.removeItem('user');
+            }
+        }
+        setLoading(false);
+    }, []);
+
+    const login = async (email: string, role: 'admin' | 'employee' | 'client') => {
+        try {
+            const response = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, role }),
+            });
+
+            const data = await response.json();
+
+            if (!data.success) {
+                throw new Error(data.error || 'Login failed');
+            }
+
+            const userData: User = {
+                id: data.user.id,
+                email: data.user.email,
+                full_name: data.user.full_name,
+                role: role,
+                company_name: data.user.company_name,
+                department: data.user.department,
+            };
+
+            setUser(userData);
+            localStorage.setItem('user', JSON.stringify(userData));
+
+            // Store employee_id separately for time tracking
+            if (role === 'employee') {
+                localStorage.setItem('employee_id', data.user.id);
+            }
+
+            // Redirect to appropriate dashboard
+            const dashboardRoutes = {
+                admin: '/admin_dashboard',
+                employee: '/employee_dashboard',
+                client: '/client_dashboard',
+            };
+            router.push(dashboardRoutes[role]);
+        } catch (error: any) {
+            console.error('Login error:', error);
+            throw error;
+        }
+    };
+
+    const logout = () => {
+        setUser(null);
+        localStorage.removeItem('user');
+        localStorage.removeItem('employee_id');
+        router.push('/login');
+    };
+
+    const value: AuthContextType = {
+        user,
+        loading,
+        login,
+        logout,
+        isAuthenticated: !!user,
+    };
+
+    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+    const context = useContext(AuthContext);
+    if (context === undefined) {
+        throw new Error('useAuth must be used within an AuthProvider');
+    }
+    return context;
+}

@@ -1,0 +1,198 @@
+import { createClient } from '@supabase/supabase-js'
+import { NextResponse } from 'next/server'
+import { z } from 'zod'
+
+const createProcessSchema = z.object({
+    name: z.string().min(1, 'Process name is required'),
+    description: z.string().optional(),
+    sequence_number: z.number().int().positive('Sequence number must be positive'),
+    is_active: z.boolean().default(true),
+})
+
+const updateProcessSchema = z.object({
+    name: z.string().min(1).optional(),
+    description: z.string().optional(),
+    sequence_number: z.number().int().positive().optional(),
+    is_active: z.boolean().optional(),
+})
+
+// GET /api/processes
+export async function GET() {
+    try {
+        const supabase = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY!,
+            {
+                auth: {
+                    autoRefreshToken: false,
+                    persistSession: false
+                }
+            }
+        )
+
+        const { data: processes, error } = await supabase
+            .from('processes')
+            .select('*')
+            .order('sequence_number', { ascending: true })
+
+        if (error) throw error
+
+        return NextResponse.json({
+            success: true,
+            data: processes,
+            total: processes?.length || 0
+        })
+    } catch (error: any) {
+        console.error('Error fetching processes:', error)
+        return NextResponse.json(
+            { success: false, error: error.message },
+            { status: 500 }
+        )
+    }
+}
+
+// POST /api/processes - Create a new process
+export async function POST(request: Request) {
+    try {
+        const body = await request.json()
+        const validatedData = createProcessSchema.parse(body)
+
+        const supabase = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY!,
+            {
+                auth: {
+                    autoRefreshToken: false,
+                    persistSession: false
+                }
+            }
+        )
+
+        const { data: process, error } = await supabase
+            .from('processes')
+            .insert(validatedData)
+            .select()
+            .single()
+
+        if (error) throw error
+
+        return NextResponse.json({
+            success: true,
+            data: process,
+        }, { status: 201 })
+    } catch (error: any) {
+        console.error('Error creating process:', error)
+
+        if (error instanceof z.ZodError) {
+            return NextResponse.json(
+                { success: false, error: error.errors[0].message },
+                { status: 400 }
+            )
+        }
+
+        return NextResponse.json(
+            { success: false, error: error.message },
+            { status: 500 }
+        )
+    }
+}
+
+// PUT /api/processes - Update a process
+export async function PUT(request: Request) {
+    try {
+        const body = await request.json()
+        const { id, ...updateData } = body
+
+        if (!id) {
+            return NextResponse.json(
+                { success: false, error: 'Process ID is required' },
+                { status: 400 }
+            )
+        }
+
+        const validatedData = updateProcessSchema.parse(updateData)
+
+        const supabase = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY!,
+            {
+                auth: {
+                    autoRefreshToken: false,
+                    persistSession: false
+                }
+            }
+        )
+
+        const { data: process, error } = await supabase
+            .from('processes')
+            .update(validatedData)
+            .eq('id', id)
+            .select()
+            .single()
+
+        if (error) throw error
+
+        return NextResponse.json({
+            success: true,
+            data: process,
+        })
+    } catch (error: any) {
+        console.error('Error updating process:', error)
+
+        if (error instanceof z.ZodError) {
+            return NextResponse.json(
+                { success: false, error: error.errors[0].message },
+                { status: 400 }
+            )
+        }
+
+        return NextResponse.json(
+            { success: false, error: error.message },
+            { status: 500 }
+        )
+    }
+}
+
+// DELETE /api/processes - Delete a process
+export async function DELETE(request: Request) {
+    try {
+        const { searchParams } = new URL(request.url)
+        const id = searchParams.get('id')
+
+        if (!id) {
+            return NextResponse.json(
+                { success: false, error: 'Process ID is required' },
+                { status: 400 }
+            )
+        }
+
+        const supabase = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY!,
+            {
+                auth: {
+                    autoRefreshToken: false,
+                    persistSession: false
+                }
+            }
+        )
+
+        const { error } = await supabase
+            .from('processes')
+            .delete()
+            .eq('id', id)
+
+        if (error) throw error
+
+        return NextResponse.json({
+            success: true,
+            message: 'Process deleted successfully'
+        })
+    } catch (error: any) {
+        console.error('Error deleting process:', error)
+        return NextResponse.json(
+            { success: false, error: error.message },
+            { status: 500 }
+        )
+    }
+}
