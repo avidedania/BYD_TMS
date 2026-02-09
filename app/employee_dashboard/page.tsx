@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CheckSquare, Clock, ListTodo, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { DashboardHeader } from "@/components/layout/DashboardHeader";
+
 export default function EmployeeDashboardPage() {
     const [stats, setStats] = useState({
         myTasks: 0,
@@ -52,15 +54,10 @@ export default function EmployeeDashboardPage() {
             <EmployeeSidebar />
 
             <div className="flex-1 overflow-auto">
-                {/* Header */}
-                <header className="border-b bg-card sticky top-0 z-10">
-                    <div className="flex items-center justify-between px-6 py-4">
-                        <div>
-                            <h1 className="text-2xl font-bold">Employee Dashboard</h1>
-                            <p className="text-sm text-muted-foreground">Welcome back! Here's your overview</p>
-                        </div>
-                    </div>
-                </header>
+                <DashboardHeader
+                    title="Employee Dashboard"
+                    description="Welcome back! Here's your overview"
+                />
 
                 {/* Main Content */}
                 <main className="p-6">

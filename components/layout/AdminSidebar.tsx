@@ -182,7 +182,7 @@ export function AdminSidebar() {
             {/* Sidebar */}
             <aside
                 className={cn(
-                    "fixed top-0 left-0 z-40 h-screen w-64 bg-background border-r transition-transform duration-300",
+                    "fixed top-0 left-0 z-40 h-screen w-64 bg-sidebar border-r border-sidebar-border transition-transform duration-300",
                     isMobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
                 )}
             >
@@ -207,20 +207,7 @@ export function AdminSidebar() {
                         ))}
                     </nav>
 
-                    {/* Footer */}
-                    <div className="p-4 border-t space-y-2">
-                        <div className="flex items-center justify-between px-3 py-2">
-                            {/* Removed ThemeToggle and NotificationBell (moved to Header) */}
-                        </div>
-                        <Button
-                            variant="ghost"
-                            className="w-full justify-start"
-                            onClick={handleLogout}
-                        >
-                            <LogOut className="mr-2 h-4 w-4" />
-                            Logout
-                        </Button>
-                    </div>
+                    {/* Footer - Removed redundant logout (present in Header) */}
                 </div>
             </aside>
         </>

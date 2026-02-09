@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { DashboardCharts } from "@/components/dashboard/dashboard-charts";
 
+import { DashboardHeader } from "@/components/layout/DashboardHeader";
+
 export default function AdminDashboardPage() {
     const [recentLogs, setRecentLogs] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -22,6 +24,8 @@ export default function AdminDashboardPage() {
         fetchRecentActivity();
         fetchStats();
     }, []);
+
+    // ... (fetchStats and fetchRecentActivity functions remain unchanged)
 
     const fetchStats = async () => {
         try {
@@ -86,11 +90,11 @@ export default function AdminDashboardPage() {
     ];
 
     return (
-        <div className="p-8 space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold">Dashboard</h1>
-                <p className="text-muted-foreground">Welcome to the admin dashboard</p>
-            </div>
+        <div className="space-y-6">
+            <DashboardHeader
+                title="Admin Dashboard"
+                description="Welcome to the admin dashboard"
+            />
 
             {/* Stats Grid */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

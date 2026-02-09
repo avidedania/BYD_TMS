@@ -12,7 +12,6 @@ export default function ClientDashboardLayout({
             <div className="flex min-h-screen">
                 <ClientSidebar />
                 <div className="flex-1 lg:ml-64 flex flex-col">
-                    <DashboardHeader />
                     <main className="flex-1 p-6">
                         {children}
                     </main>

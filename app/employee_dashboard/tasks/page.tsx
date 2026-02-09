@@ -1,7 +1,6 @@
 "use client";
 
-import { EmployeeSidebar } from "@/components/layout/EmployeeSidebar";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useEffect, useState } from "react";
@@ -240,236 +239,226 @@ export default function EmployeeTasksPage() {
     );
 
     return (
-        <div className="flex h-screen bg-background/50">
-            <EmployeeSidebar />
+        <div className="space-y-6">
+            <DashboardHeader
+                title="My Tasks"
+                description="Manage your assigned tasks and workflows"
+            />
 
-            <div className="flex-1 overflow-auto">
-                {/* Header */}
-                <header className="border-b bg-card-background/50 backdrop-blur-sm sticky top-0 z-10">
-                    <div className="flex items-center justify-between px-8 py-5">
-                        <div>
-                            <h1 className="text-2xl font-bold tracking-tight">My Tasks</h1>
-                            <p className="text-sm text-muted-foreground mt-1">Manage your assigned tasks and workflows</p>
-                        </div>
-                        <ThemeToggle />
+            <div className="space-y-8">
+                {/* Filters Bar */}
+                <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-card p-4 rounded-lg border shadow-sm">
+                    <div className="relative w-full md:w-96">
+                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            placeholder="Search tasks, jobs, or clients..."
+                            className="pl-10 h-9"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                        />
                     </div>
-                </header>
+                    <div className="flex flex-wrap gap-3 w-full md:w-auto">
+                        <Select value={timeFilter} onValueChange={setTimeFilter}>
+                            <SelectTrigger className="w-[150px] h-9">
+                                <div className="flex items-center gap-2">
+                                    <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                                    <SelectValue placeholder="Assigned Time" />
+                                </div>
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all_time">All Time</SelectItem>
+                                <SelectItem value="today">Today</SelectItem>
+                                <SelectItem value="yesterday">Yesterday</SelectItem>
+                                <SelectItem value="this_week">This Week</SelectItem>
+                                <SelectItem value="this_month">This Month</SelectItem>
+                            </SelectContent>
+                        </Select>
 
-                <main className="p-8 max-w-[1600px] mx-auto space-y-8">
-                    {/* Filters Bar */}
-                    <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-card p-4 rounded-lg border shadow-sm">
-                        <div className="relative w-full md:w-96">
-                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder="Search tasks, jobs, or clients..."
-                                className="pl-10 h-9"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                            />
-                        </div>
-                        <div className="flex flex-wrap gap-3 w-full md:w-auto">
-                            <Select value={timeFilter} onValueChange={setTimeFilter}>
-                                <SelectTrigger className="w-[150px] h-9">
-                                    <div className="flex items-center gap-2">
-                                        <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                                        <SelectValue placeholder="Assigned Time" />
-                                    </div>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all_time">All Time</SelectItem>
-                                    <SelectItem value="today">Today</SelectItem>
-                                    <SelectItem value="yesterday">Yesterday</SelectItem>
-                                    <SelectItem value="this_week">This Week</SelectItem>
-                                    <SelectItem value="this_month">This Month</SelectItem>
-                                </SelectContent>
-                            </Select>
+                        <Select value={statusFilter} onValueChange={setStatusFilter}>
+                            <SelectTrigger className="w-[140px] h-9">
+                                <div className="flex items-center gap-2">
+                                    <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+                                    <SelectValue placeholder="Status" />
+                                </div>
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Status</SelectItem>
+                                <SelectItem value="pending">Pending</SelectItem>
+                                <SelectItem value="in_progress">In Progress</SelectItem>
+                                <SelectItem value="completed">Completed</SelectItem>
+                            </SelectContent>
+                        </Select>
 
-                            <Select value={statusFilter} onValueChange={setStatusFilter}>
-                                <SelectTrigger className="w-[140px] h-9">
-                                    <div className="flex items-center gap-2">
-                                        <Filter className="h-3.5 w-3.5 text-muted-foreground" />
-                                        <SelectValue placeholder="Status" />
-                                    </div>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All Status</SelectItem>
-                                    <SelectItem value="pending">Pending</SelectItem>
-                                    <SelectItem value="in_progress">In Progress</SelectItem>
-                                    <SelectItem value="completed">Completed</SelectItem>
-                                </SelectContent>
-                            </Select>
+                        <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                            <SelectTrigger className="w-[140px] h-9">
+                                <div className="flex items-center gap-2">
+                                    <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                                    <SelectValue placeholder="Priority" />
+                                </div>
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Priorities</SelectItem>
+                                <SelectItem value="high">High</SelectItem>
+                                <SelectItem value="medium">Medium</SelectItem>
+                                <SelectItem value="low">Low</SelectItem>
+                            </SelectContent>
+                        </Select>
 
-                            <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-                                <SelectTrigger className="w-[140px] h-9">
-                                    <div className="flex items-center gap-2">
-                                        <Info className="h-3.5 w-3.5 text-muted-foreground" />
-                                        <SelectValue placeholder="Priority" />
-                                    </div>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All Priorities</SelectItem>
-                                    <SelectItem value="high">High</SelectItem>
-                                    <SelectItem value="medium">Medium</SelectItem>
-                                    <SelectItem value="low">Low</SelectItem>
-                                </SelectContent>
-                            </Select>
-
-                            {(searchQuery || statusFilter !== 'all' || priorityFilter !== 'all' || timeFilter !== 'all_time') && (
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                        setSearchQuery("");
-                                        setStatusFilter("all");
-                                        setPriorityFilter("all");
-                                        setTimeFilter("all_time");
-                                    }}
-                                    className="h-9 px-3"
-                                >
-                                    Clear
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-
-                    {loading ? (
-                        <div className="flex flex-col items-center justify-center py-20 space-y-4">
-                            <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                            <p className="text-muted-foreground">Loading your tasks...</p>
-                        </div>
-                    ) : sortedJobGroups.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-20 text-center space-y-4 border-2 border-dashed rounded-xl bg-muted/20">
-                            <div className="bg-primary/10 p-4 rounded-full">
-                                <CheckSquare className="h-10 w-10 text-primary" />
-                            </div>
-                            <div>
-                                <h3 className="text-lg font-semibold">No tasks found</h3>
-                                <p className="text-muted-foreground">You don't have any tasks matching your filters.</p>
-                            </div>
+                        {(searchQuery || statusFilter !== 'all' || priorityFilter !== 'all' || timeFilter !== 'all_time') && (
                             <Button
-                                variant="outline"
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => {
                                     setSearchQuery("");
                                     setStatusFilter("all");
                                     setPriorityFilter("all");
                                     setTimeFilter("all_time");
                                 }}
+                                className="h-9 px-3"
                             >
-                                Clear All Filters
+                                Clear
                             </Button>
+                        )}
+                    </div>
+                </div>
+
+                {loading ? (
+                    <div className="flex flex-col items-center justify-center py-20 space-y-4">
+                        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                        <p className="text-muted-foreground">Loading your tasks...</p>
+                    </div>
+                ) : sortedJobGroups.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-center space-y-4 border-2 border-dashed rounded-xl bg-muted/20">
+                        <div className="bg-primary/10 p-4 rounded-full">
+                            <CheckSquare className="h-10 w-10 text-primary" />
                         </div>
-                    ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {sortedJobGroups.map((jobGroup: any) => (
-                                <Card key={jobGroup.id} className="overflow-hidden border shadow-sm hover:shadow-md transition-shadow">
-                                    <CardContent className="p-6">
-                                        {/* Job Header */}
-                                        <div className="flex justify-between items-start mb-6">
-                                            <div>
-                                                <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
-                                                    <Briefcase className="h-3.5 w-3.5" />
-                                                    <span>{jobGroup.clientName}</span>
-                                                </div>
-                                                <h3 className="text-xl font-bold text-foreground">{jobGroup.jobName}</h3>
+                        <div>
+                            <h3 className="text-lg font-semibold">No tasks found</h3>
+                            <p className="text-muted-foreground">You don't have any tasks matching your filters.</p>
+                        </div>
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setSearchQuery("");
+                                setStatusFilter("all");
+                                setPriorityFilter("all");
+                                setTimeFilter("all_time");
+                            }}
+                        >
+                            Clear All Filters
+                        </Button>
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {sortedJobGroups.map((jobGroup: any) => (
+                            <Card key={jobGroup.id} className="overflow-hidden border shadow-sm hover:shadow-md transition-shadow">
+                                <CardContent className="p-6">
+                                    {/* Job Header */}
+                                    <div className="flex justify-between items-start mb-6">
+                                        <div>
+                                            <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                                                <Briefcase className="h-3.5 w-3.5" />
+                                                <span>{jobGroup.clientName}</span>
                                             </div>
-                                            <Badge variant="outline" className="font-mono text-xs">
-                                                ID: {jobGroup.id.slice(0, 6)}
-                                            </Badge>
+                                            <h3 className="text-xl font-bold text-foreground">{jobGroup.jobName}</h3>
                                         </div>
+                                        <Badge variant="outline" className="font-mono text-xs">
+                                            ID: {jobGroup.id.slice(0, 6)}
+                                        </Badge>
+                                    </div>
 
-                                        {/* Timeline Processes */}
-                                        <div className="space-y-0">
-                                            {Object.values(jobGroup.processes)
-                                                .sort((a: any, b: any) => a.sequence - b.sequence)
-                                                .map((processGroup: any, index: number, arr: any[]) => (
-                                                    <div key={processGroup.id} className="relative pl-6 pb-6 last:pb-0">
-                                                        {/* Timeline Line */}
-                                                        {index !== arr.length - 1 && (
-                                                            <div className="absolute left-[9px] top-6 bottom-0 w-px bg-border group-hover:bg-primary/20 transition-colors" />
-                                                        )}
+                                    {/* Timeline Processes */}
+                                    <div className="space-y-0">
+                                        {Object.values(jobGroup.processes)
+                                            .sort((a: any, b: any) => a.sequence - b.sequence)
+                                            .map((processGroup: any, index: number, arr: any[]) => (
+                                                <div key={processGroup.id} className="relative pl-6 pb-6 last:pb-0">
+                                                    {/* Timeline Line */}
+                                                    {index !== arr.length - 1 && (
+                                                        <div className="absolute left-[9px] top-6 bottom-0 w-px bg-border group-hover:bg-primary/20 transition-colors" />
+                                                    )}
 
-                                                        {/* Timeline Dot */}
-                                                        <div className={`absolute left-0 top-1.5 h-[18px] w-[18px] rounded-full border-2 flex items-center justify-center bg-background z-10
-                                                            ${processGroup.status === 'completed' || processGroup.status === 'approved' ? 'border-green-500 text-green-500' : 'border-primary/50 text-primary'}`}>
-                                                            {processGroup.status === 'completed' || processGroup.status === 'approved' ? <CheckCircle2 className="h-3 w-3 fill-current" /> : <Circle className="h-2 w-2 fill-current" />}
-                                                        </div>
+                                                    {/* Timeline Dot */}
+                                                    <div className={`absolute left-0 top-1.5 h-[18px] w-[18px] rounded-full border-2 flex items-center justify-center bg-background z-10
+                                                        ${processGroup.status === 'completed' || processGroup.status === 'approved' ? 'border-green-500 text-green-500' : 'border-primary/50 text-primary'}`}>
+                                                        {processGroup.status === 'completed' || processGroup.status === 'approved' ? <CheckCircle2 className="h-3 w-3 fill-current" /> : <Circle className="h-2 w-2 fill-current" />}
+                                                    </div>
 
-                                                        {/* Process Header */}
-                                                        <div className="flex items-center justify-between mb-3 relative -top-1">
-                                                            <h4 className="font-semibold text-foreground flex items-center gap-2">
-                                                                {processGroup.name}
-                                                                {processGroup.status && (
-                                                                    <Badge variant="secondary" className="text-[10px] h-5 px-1.5 font-normal uppercase tracking-wider">
-                                                                        {processGroup.status.replace(/_/g, ' ')}
-                                                                    </Badge>
-                                                                )}
-                                                            </h4>
-
-                                                            {/* Process Actions */}
-                                                            {processGroup.status && processGroup.status !== 'approved' && (
-                                                                <DropdownMenu>
-                                                                    <DropdownMenuTrigger asChild>
-                                                                        <Button variant="ghost" size="icon" className="h-6 w-6 -mr-2 text-muted-foreground hover:text-foreground">
-                                                                            <MoreHorizontal className="h-4 w-4" />
-                                                                        </Button>
-                                                                    </DropdownMenuTrigger>
-                                                                    <DropdownMenuContent align="end">
-                                                                        <DropdownMenuItem onClick={() => handleSubmitProcess(processGroup.id, 'admin')}>
-                                                                            <Send className="mr-2 h-4 w-4" />
-                                                                            Submit to Admin
-                                                                        </DropdownMenuItem>
-                                                                    </DropdownMenuContent>
-                                                                </DropdownMenu>
+                                                    {/* Process Header */}
+                                                    <div className="flex items-center justify-between mb-3 relative -top-1">
+                                                        <h4 className="font-semibold text-foreground flex items-center gap-2">
+                                                            {processGroup.name}
+                                                            {processGroup.status && (
+                                                                <Badge variant="secondary" className="text-[10px] h-5 px-1.5 font-normal uppercase tracking-wider">
+                                                                    {processGroup.status.replace(/_/g, ' ')}
+                                                                </Badge>
                                                             )}
-                                                        </div>
+                                                        </h4>
 
-                                                        {/* Task List */}
-                                                        <div className="space-y-2">
-                                                            {processGroup.tasks.map((task: Task) => (
-                                                                <div
-                                                                    key={task.id}
-                                                                    onClick={() => handleRowClick(task)}
-                                                                    className="group/task flex items-start gap-3 p-2.5 rounded-lg border bg-muted/20 hover:bg-muted/50 hover:border-primary/30 transition-all cursor-pointer"
-                                                                >
-                                                                    <div className={`mt-1 h-3 w-3 rounded-full border ${task.status === 'completed' ? 'bg-green-500 border-green-500' : 'border-muted-foreground/40'}`} />
-                                                                    <div className="flex-1 min-w-0">
-                                                                        <div className="flex justify-between gap-2">
-                                                                            <span className={`text-sm font-medium truncate ${task.status === 'completed' ? 'text-muted-foreground line-through' : 'text-foreground'}`}>
-                                                                                {task.task_name}
-                                                                            </span>
-                                                                            {task.priority === 'high' && (
-                                                                                <Badge variant="destructive" className="h-4 text-[10px] px-1 py-0 shadow-none">High</Badge>
-                                                                            )}
-                                                                        </div>
-                                                                        {task.due_date && (
-                                                                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
-                                                                                <Calendar className="h-3 w-3" />
-                                                                                <span>{new Date(task.due_date).toLocaleDateString()}</span>
-                                                                            </div>
+                                                        {/* Process Actions */}
+                                                        {processGroup.status && processGroup.status !== 'approved' && (
+                                                            <DropdownMenu>
+                                                                <DropdownMenuTrigger asChild>
+                                                                    <Button variant="ghost" size="icon" className="h-6 w-6 -mr-2 text-muted-foreground hover:text-foreground">
+                                                                        <MoreHorizontal className="h-4 w-4" />
+                                                                    </Button>
+                                                                </DropdownMenuTrigger>
+                                                                <DropdownMenuContent align="end">
+                                                                    <DropdownMenuItem onClick={() => handleSubmitProcess(processGroup.id, 'admin')}>
+                                                                        <Send className="mr-2 h-4 w-4" />
+                                                                        Submit to Admin
+                                                                    </DropdownMenuItem>
+                                                                </DropdownMenuContent>
+                                                            </DropdownMenu>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Task List */}
+                                                    <div className="space-y-2">
+                                                        {processGroup.tasks.map((task: Task) => (
+                                                            <div
+                                                                key={task.id}
+                                                                onClick={() => handleRowClick(task)}
+                                                                className="group/task flex items-start gap-3 p-2.5 rounded-lg border bg-muted/20 hover:bg-muted/50 hover:border-primary/30 transition-all cursor-pointer"
+                                                            >
+                                                                <div className={`mt-1 h-3 w-3 rounded-full border ${task.status === 'completed' ? 'bg-green-500 border-green-500' : 'border-muted-foreground/40'}`} />
+                                                                <div className="flex-1 min-w-0">
+                                                                    <div className="flex justify-between gap-2">
+                                                                        <span className={`text-sm font-medium truncate ${task.status === 'completed' ? 'text-muted-foreground line-through' : 'text-foreground'}`}>
+                                                                            {task.task_name}
+                                                                        </span>
+                                                                        {task.priority === 'high' && (
+                                                                            <Badge variant="destructive" className="h-4 text-[10px] px-1 py-0 shadow-none">High</Badge>
                                                                         )}
                                                                     </div>
+                                                                    {task.due_date && (
+                                                                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
+                                                                            <Calendar className="h-3 w-3" />
+                                                                            <span>{new Date(task.due_date).toLocaleDateString()}</span>
+                                                                        </div>
+                                                                    )}
                                                                 </div>
-                                                            ))}
-                                                        </div>
+                                                            </div>
+                                                        ))}
                                                     </div>
-                                                ))}
-                                        </div>
-                                    </CardContent>
-                                </Card>
-                            ))}
-                        </div>
-                    )}
-                </main>
-
-                {/* Task Details Dialog */}
-                <TaskDetailsDialog
-                    open={isDetailsOpen}
-                    onClose={() => setIsDetailsOpen(false)}
-                    task={selectedTask}
-                    viewMode="employee"
-                    onUpdate={fetchTasks}
-                />
+                                                </div>
+                                            ))}
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        ))}
+                    </div>
+                )}
             </div>
+
+            {/* Task Details Dialog */}
+            <TaskDetailsDialog
+                open={isDetailsOpen}
+                onClose={() => setIsDetailsOpen(false)}
+                task={selectedTask}
+                viewMode="employee"
+                onUpdate={fetchTasks}
+            />
         </div>
     );
 }

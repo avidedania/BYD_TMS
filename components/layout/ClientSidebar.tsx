@@ -17,46 +17,7 @@ const navigation = [
 
 export function ClientSidebar() {
     const pathname = usePathname();
-    const [user, setUser] = useState<{ email: string; full_name?: string } | null>(null);
     const [isMobileOpen, setIsMobileOpen] = useState(false);
-
-    useEffect(() => {
-        const fetchUser = async () => {
-            const supabase = createClient();
-
-            // Get current user from auth
-            const { data: { user: authUser } } = await supabase.auth.getUser();
-
-            if (authUser) {
-                // Fetch client details from clients table
-                const { data: client } = await supabase
-                    .from('clients')
-                    .select('full_name, email')
-                    .eq('id', authUser.id)
-                    .single();
-
-                if (client) {
-                    setUser(client);
-                } else {
-                    // Fallback to auth email if client record not found
-                    setUser({ email: authUser.email || 'client@example.com' });
-                }
-            }
-        };
-
-        fetchUser();
-    }, []);
-
-    // Get initials from name or email
-    const getInitials = () => {
-        if (user?.full_name) {
-            return user.full_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-        }
-        if (user?.email) {
-            return user.email[0].toUpperCase();
-        }
-        return 'C';
-    };
 
     return (
         <>
@@ -82,7 +43,7 @@ export function ClientSidebar() {
             {/* Sidebar */}
             <aside
                 className={cn(
-                    "fixed top-0 left-0 z-40 h-screen w-64 bg-card border-r transition-transform duration-300",
+                    "fixed top-0 left-0 z-40 h-screen w-64 bg-sidebar border-r border-sidebar-border transition-transform duration-300",
                     isMobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
                 )}
             >
@@ -122,25 +83,7 @@ export function ClientSidebar() {
                         })}
                     </nav>
 
-                    {/* User Section */}
-                    <div className="border-t p-4">
-                        <div className="flex items-center gap-3 mb-3">
-                            <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center">
-                                <span className="text-sm font-medium text-primary-foreground">{getInitials()}</span>
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium truncate">{user?.full_name || 'Client'}</p>
-                                <p className="text-xs text-muted-foreground truncate">{user?.email || 'Loading...'}</p>
-                            </div>
-                        </div>
-                        <Link
-                            href="/login"
-                            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                            <LogOut className="h-4 w-4" />
-                            Logout
-                        </Link>
-                    </div>
+                    {/* Footer - Removed redundant profile info */}
                 </div>
             </aside>
         </>

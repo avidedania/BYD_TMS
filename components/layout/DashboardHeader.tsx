@@ -5,11 +5,19 @@ import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { UserNav } from "@/components/layout/UserNav";
 
-export function DashboardHeader() {
+interface DashboardHeaderProps {
+    title?: string;
+    description?: string;
+    children?: React.ReactNode;
+}
+
+export function DashboardHeader({ title, description, children }: DashboardHeaderProps) {
     const pathname = usePathname();
 
     // Simple breadcrumb logic or title generation
     const getPageTitle = () => {
+        if (title) return title;
+
         const segments = pathname.split('/').filter(Boolean);
         if (segments.length === 0) return "Dashboard";
 
@@ -19,16 +27,22 @@ export function DashboardHeader() {
     };
 
     return (
-        <header className="flex h-16 items-center gap-4 border-b bg-background px-6">
-            {/* Left side - Page Title / Breadcrumbs */}
-            <div className="flex items-center gap-4">
-                <h1 className="text-lg font-semibold md:text-xl">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background px-6 shadow-sm">
+            {/* Left side - Page Title */}
+            <div className="flex flex-col justify-center">
+                <h1 className="text-lg font-semibold md:text-xl leading-none">
                     {getPageTitle()}
                 </h1>
+                {description && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                        {description}
+                    </p>
+                )}
             </div>
 
             {/* Right side - Actions */}
             <div className="ml-auto flex items-center gap-4">
+                {children}
                 <ThemeToggle />
                 <NotificationBell />
                 <UserNav />

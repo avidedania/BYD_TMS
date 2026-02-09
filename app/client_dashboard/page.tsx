@@ -6,6 +6,8 @@ import { Briefcase, CheckCircle, Clock, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 
+import { DashboardHeader } from "@/components/layout/DashboardHeader";
+
 export default function ClientDashboardPage() {
     const { user, loading: authLoading } = useAuth();
     const [stats, setStats] = useState({
@@ -58,15 +60,10 @@ export default function ClientDashboardPage() {
             <ClientSidebar />
 
             <div className="flex-1 overflow-auto">
-                {/* Header */}
-                <header className="border-b bg-card sticky top-0 z-10">
-                    <div className="flex items-center justify-between px-6 py-4">
-                        <div>
-                            <h1 className="text-2xl font-bold">Client Dashboard</h1>
-                            <p className="text-sm text-muted-foreground">Track your projects and progress</p>
-                        </div>
-                    </div>
-                </header>
+                <DashboardHeader
+                    title="Client Dashboard"
+                    description="Track your projects and progress"
+                />
 
                 {/* Main Content */}
                 <main className="p-6">
