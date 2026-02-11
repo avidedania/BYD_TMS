@@ -42,7 +42,7 @@ export async function POST(request: Request) {
         } else if (role === 'employee') {
             const { data, error: queryError } = await supabase
                 .from('employees')
-                .select('id, email, full_name, department, hourly_rate')
+                .select('id, email, full_name, department')
                 .eq('email', email)
                 .single();
 

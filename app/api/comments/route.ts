@@ -29,15 +29,13 @@ export async function GET(request: NextRequest) {
             );
         }
 
+        // Note: job_process_id is stored but comments table doesn't have this column
+        // Comments are linked to tasks or jobs, not directly to job_processes
+
+        // Comments table stores user_name and user_type directly, no need for join
         let query = supabase
             .from("comments")
-            .select(`
-                *,
-                commenter:commenter_id (
-                    id,
-                    full_name
-                )
-            `)
+            .select("*")
             .order("created_at", { ascending: false });
 
         if (task_id) {
@@ -88,6 +86,9 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        // Note: Comments table stores user_name and user_type directly (not as FK)
+        // So we don't need to join with users table
+
         // Get current user
         const { data: { user }, error: userError } = await supabase.auth.getUser();
         if (userError || !user) {
@@ -99,17 +100,22 @@ export async function POST(request: NextRequest) {
 
         // Determine user type and name
         let userName = "Unknown User";
+        let userType = 'client';
+        
         const { data: admin } = await supabase.from("admins").select("full_name").eq("id", user.id).single();
         if (admin) {
             userName = admin.full_name;
+            userType = 'admin';
         } else {
             const { data: employee } = await supabase.from("employees").select("full_name").eq("id", user.id).single();
             if (employee) {
                 userName = employee.full_name;
+                userType = 'employee';
             } else {
                 const { data: client } = await supabase.from("clients").select("full_name").eq("id", user.id).single();
                 if (client) {
                     userName = client.full_name;
+                    userType = 'client';
                 }
             }
         }
@@ -122,7 +128,9 @@ export async function POST(request: NextRequest) {
                 task_id: task_id || null,
                 job_id: job_id || null,
                 job_process_id: job_process_id || null,
-                commenter_id: user.id,
+                user_id: user.id,
+                user_type: userType,
+                user_name: userName,
             })
             .select()
             .single();

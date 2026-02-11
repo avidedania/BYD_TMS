@@ -16,48 +16,76 @@ export async function GET() {
             }
         );
 
-        // Fetch task statistics by status
-        const { data: tasks } = await supabase
-            .from('tasks')
-            .select('status');
+        // Fetch task statistics by status using COUNT queries (much faster)
+        const [
+            { count: pendingTasks },
+            { count: inProgressTasks },
+            { count: completedTasks }
+        ] = await Promise.all([
+            supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+            supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('status', 'in_progress'),
+            supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('status', 'completed')
+        ]);
 
         const taskStats = {
-            pending: tasks?.filter(t => t.status === 'pending').length || 0,
-            in_progress: tasks?.filter(t => t.status === 'in_progress').length || 0,
-            completed: tasks?.filter(t => t.status === 'completed').length || 0,
+            pending: pendingTasks || 0,
+            in_progress: inProgressTasks || 0,
+            completed: completedTasks || 0,
         };
 
-        // Fetch job statistics by status
-        const { data: jobs } = await supabase
-            .from('jobs')
-            .select('status');
+        // Fetch job statistics by status using COUNT queries
+        // Note: Database uses 'active', 'on_hold', 'completed', 'cancelled' (not 'pending' or 'in_progress')
+        const [
+            { count: activeJobs },
+            { count: completedJobs },
+            { count: onHoldJobs },
+            { count: cancelledJobs }
+        ] = await Promise.all([
+            supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('status', 'active'),
+            supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('status', 'completed'),
+            supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('status', 'on_hold'),
+            supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('status', 'cancelled')
+        ]);
 
+        // Map database statuses to chart-friendly names
         const jobStats = {
-            pending: jobs?.filter(j => j.status === 'pending').length || 0,
-            in_progress: jobs?.filter(j => j.status === 'in_progress').length || 0,
-            completed: jobs?.filter(j => j.status === 'completed').length || 0,
-            on_hold: jobs?.filter(j => j.status === 'on_hold').length || 0,
+            pending: 0, // Not used in database, but kept for chart compatibility
+            in_progress: activeJobs || 0, // Map 'active' to 'in_progress' for chart
+            completed: completedJobs || 0,
+            on_hold: onHoldJobs || 0,
+            cancelled: cancelledJobs || 0, // Additional status
         };
 
-        // Fetch employee workload (tasks assigned to each employee)
+        // Fetch employee workload - optimized: only fetch what we need
         const { data: assignments } = await supabase
             .from('task_assignments')
             .select(`
-                employee_id,
-                employees:employee_id (
-                    full_name
-                ),
+                assigned_to,
                 tasks:task_id (
                     status
                 )
-            `);
+            `)
+            .limit(1000); // Reasonable limit
 
-        // Group by employee
+        // Get unique employee IDs
+        const employeeIds = [...new Set(assignments?.map(a => a.assigned_to) || [])];
+        
+        // Fetch employee names in one query
+        const { data: employees } = await supabase
+            .from('employees')
+            .select('id, full_name')
+            .in('id', employeeIds.slice(0, 10)); // Top 10 employees
+
+        const employeeMap = new Map(employees?.map(e => [e.id, e.full_name]) || []);
+
+        // Group by employee (only for employees we fetched)
         const employeeWorkload: { [key: string]: { name: string; total: number; completed: number; pending: number } } = {};
 
         assignments?.forEach((assignment: any) => {
-            const empId = assignment.employee_id;
-            const empName = assignment.employees?.full_name || 'Unknown';
+            const empId = assignment.assigned_to;
+            if (!employeeMap.has(empId)) return; // Skip if not in top employees
+
+            const empName = employeeMap.get(empId) || 'Unknown';
             const taskStatus = assignment.tasks?.status;
 
             if (!employeeWorkload[empId]) {
@@ -85,9 +113,9 @@ export async function GET() {
 
         const { data: timeEntries } = await supabase
             .from('time_entries')
-            .select('started_at, ended_at')
-            .gte('started_at', sevenDaysAgo.toISOString())
-            .not('ended_at', 'is', null);
+            .select('start_time, end_time, duration_minutes')
+            .gte('start_time', sevenDaysAgo.toISOString())
+            .not('end_time', 'is', null);
 
         // Group by day
         const timeByDay: { [key: string]: number } = {};
@@ -105,11 +133,12 @@ export async function GET() {
         }
 
         timeEntries?.forEach((entry: any) => {
-            const dateKey = entry.started_at.split('T')[0];
+            const dateKey = entry.start_time.split('T')[0];
             if (timeByDay[dateKey] !== undefined) {
-                const started = new Date(entry.started_at);
-                const ended = new Date(entry.ended_at);
-                const hours = (ended.getTime() - started.getTime()) / (1000 * 60 * 60);
+                // Use duration_minutes if available, otherwise calculate
+                const hours = entry.duration_minutes 
+                    ? entry.duration_minutes / 60 
+                    : (new Date(entry.end_time).getTime() - new Date(entry.start_time).getTime()) / (1000 * 60 * 60);
                 timeByDay[dateKey] += hours;
             }
         });
@@ -119,15 +148,21 @@ export async function GET() {
             hours: Math.round(timeByDay[day.date] * 10) / 10, // Round to 1 decimal
         }));
 
-        // Fetch task priority distribution
-        const { data: allTasks } = await supabase
-            .from('tasks')
-            .select('priority');
+        // Fetch task priority distribution using COUNT queries
+        const [
+            { count: lowPriority },
+            { count: mediumPriority },
+            { count: highPriority }
+        ] = await Promise.all([
+            supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('priority', 'low'),
+            supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('priority', 'medium'),
+            supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('priority', 'high')
+        ]);
 
         const priorityStats = {
-            low: allTasks?.filter(t => t.priority === 'low').length || 0,
-            medium: allTasks?.filter(t => t.priority === 'medium').length || 0,
-            high: allTasks?.filter(t => t.priority === 'high').length || 0,
+            low: lowPriority || 0,
+            medium: mediumPriority || 0,
+            high: highPriority || 0,
         };
 
         return NextResponse.json({

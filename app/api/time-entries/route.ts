@@ -44,7 +44,7 @@ export async function GET(request: Request) {
         task_assignment:task_assignments(
           id,
           task_id,
-          task:tasks(id, task_name, job:jobs(id, job_name, client:clients(company_name)))
+          task:tasks(id, task_name, job:jobs(id, job_name, client:clients(id, company_name)))
         )
       `)
             .order('start_time', { ascending: false })

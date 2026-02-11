@@ -8,6 +8,11 @@ const updateJobSchema = z.object({
     start_date: z.string().optional(),
     end_date: z.string().optional(),
     status: z.enum(['active', 'on_hold', 'completed', 'cancelled']).optional(),
+    brand: z.string().max(100).optional(),
+    medium: z.string().max(50).optional(),
+    size: z.string().max(50).optional(),
+    quantity: z.number().int().positive().optional(),
+    priority: z.enum(['low', 'medium', 'high']).optional(),
 })
 
 // GET /api/jobs/[id]

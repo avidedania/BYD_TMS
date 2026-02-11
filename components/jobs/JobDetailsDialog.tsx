@@ -129,7 +129,10 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
                 <DialogHeader>
                     <DialogTitle className="text-2xl">{displayJob.job_name}</DialogTitle>
                     <DialogDescription>
-                        Complete job details and information
+                        {displayJob.job_number && (
+                            <span className="font-semibold text-foreground">Job Number: {displayJob.job_number}</span>
+                        )}
+                        {!displayJob.job_number && "Complete job details and information"}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -310,6 +313,51 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
 
                         <Separator />
 
+                        {/* Job Details: Brand, Medium, Size, Quantity, Priority */}
+                        <div>
+                            <p className="text-sm font-medium mb-4">Job Details</p>
+                            <div className="grid grid-cols-2 gap-4">
+                                {displayJob.brand && (
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Brand</p>
+                                        <p className="text-sm font-semibold">{displayJob.brand}</p>
+                                    </div>
+                                )}
+                                {displayJob.medium && (
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Medium</p>
+                                        <p className="text-sm font-semibold">{displayJob.medium}</p>
+                                    </div>
+                                )}
+                                {displayJob.size && (
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Size</p>
+                                        <p className="text-sm font-semibold">{displayJob.size}</p>
+                                    </div>
+                                )}
+                                {displayJob.quantity && (
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Quantity</p>
+                                        <p className="text-sm font-semibold">{displayJob.quantity.toLocaleString()}</p>
+                                    </div>
+                                )}
+                                {displayJob.priority && (
+                                    <div>
+                                        <p className="text-xs text-muted-foreground">Priority</p>
+                                        <Badge variant={
+                                            displayJob.priority === 'high' ? 'destructive' :
+                                            displayJob.priority === 'low' ? 'secondary' :
+                                            'default'
+                                        }>
+                                            {displayJob.priority.charAt(0).toUpperCase() + displayJob.priority.slice(1)}
+                                        </Badge>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <Separator />
+
                         {/* Created By */}
                         {displayJob.created_by_admin && (
                             <>
@@ -348,11 +396,20 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
                             )}
                         </div>
 
-                        {/* Job ID */}
+                        {/* Job Number / Job ID */}
                         <Separator />
                         <div>
-                            <p className="text-sm font-medium text-muted-foreground mb-2">Job ID</p>
-                            <p className="text-xs font-mono text-muted-foreground">{displayJob.id}</p>
+                            {displayJob.job_number ? (
+                                <>
+                                    <p className="text-sm font-medium text-muted-foreground mb-2">Job Number</p>
+                                    <p className="text-sm font-semibold font-mono">{displayJob.job_number}</p>
+                                </>
+                            ) : (
+                                <>
+                                    <p className="text-sm font-medium text-muted-foreground mb-2">Job ID</p>
+                                    <p className="text-xs font-mono text-muted-foreground">{displayJob.id}</p>
+                                </>
+                            )}
                         </div>
                     </div>
                 )}

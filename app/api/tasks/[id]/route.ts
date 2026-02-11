@@ -90,6 +90,14 @@ export async function GET(
     }
 }
 
+// PATCH /api/tasks/[id] - Alias for PUT
+export async function PATCH(
+    request: Request,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    return PUT(request, { params });
+}
+
 // PUT /api/tasks/[id]
 export async function PUT(
     request: Request,
