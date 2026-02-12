@@ -4,7 +4,7 @@ import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useEffect, useState } from "react";
-import { Loader2, CheckSquare, Search, Filter, Briefcase, Calendar, Info, Circle, CheckCircle2, Clock } from "lucide-react";
+import { Loader2, CheckSquare, Search, Filter, Briefcase, Calendar, Info, Circle, CheckCircle2, Clock, Building2 } from "lucide-react";
 import { TaskDetailsDialog } from "@/components/tasks/TaskDetailsDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -214,6 +214,7 @@ export default function EmployeeTasksPage() {
             acc[jobId] = {
                 id: jobId,
                 jobName: task.job.job_name,
+                jobNumber: task.job.job_number,
                 clientName: task.job.client.company_name,
                 processes: {}
             };
@@ -353,18 +354,36 @@ export default function EmployeeTasksPage() {
                         {sortedJobGroups.map((jobGroup: any) => (
                             <Card key={jobGroup.id} className="overflow-hidden border shadow-sm hover:shadow-md transition-shadow">
                                 <CardContent className="p-6">
-                                    {/* Job Header */}
-                                    <div className="flex justify-between items-start mb-6">
-                                        <div>
-                                            <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
-                                                <Briefcase className="h-3.5 w-3.5" />
-                                                <span>{jobGroup.clientName}</span>
+                                    {/* Job Header - Enhanced */}
+                                    <div className="mb-6 pb-4 border-b">
+                                        <div className="flex items-start justify-between gap-4 mb-4">
+                                            <div className="flex-1">
+                                                {/* Client Info - Prominent */}
+                                                <div className="flex items-center gap-2 mb-3">
+                                                    <Building2 className="h-5 w-5 text-primary flex-shrink-0" />
+                                                    <div>
+                                                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-0.5">Client</p>
+                                                        <p className="text-lg font-bold text-foreground">{jobGroup.clientName}</p>
+                                                    </div>
+                                                </div>
+                                                {/* Job Info */}
+                                                <div className="flex items-center gap-2">
+                                                    <Briefcase className="h-5 w-5 text-primary flex-shrink-0" />
+                                                    <div>
+                                                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-0.5">Job</p>
+                                                        <h3 className="text-xl font-bold text-foreground">{jobGroup.jobName}</h3>
+                                                        {jobGroup.jobNumber && (
+                                                            <p className="text-xs font-mono text-muted-foreground mt-1">{jobGroup.jobNumber}</p>
+                                                        )}
+                                                    </div>
+                                                </div>
                                             </div>
-                                            <h3 className="text-xl font-bold text-foreground">{jobGroup.jobName}</h3>
+                                            {jobGroup.jobNumber && (
+                                                <Badge variant="outline" className="font-mono text-sm px-3 py-1.5 h-auto">
+                                                    {jobGroup.jobNumber}
+                                                </Badge>
+                                            )}
                                         </div>
-                                        <Badge variant="outline" className="font-mono text-xs">
-                                            ID: {jobGroup.id.slice(0, 6)}
-                                        </Badge>
                                     </div>
 
                                     {/* Timeline Processes */}

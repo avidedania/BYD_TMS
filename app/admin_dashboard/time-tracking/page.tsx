@@ -28,8 +28,10 @@ interface TimeEntry {
             task_name: string;
             status: string;
             job: {
+                id: string;
                 job_name: string;
                 client: {
+                    id: string;
                     company_name: string;
                 };
             };
@@ -72,13 +74,16 @@ export default function TimeTrackingPage() {
     // Admin filters
     const [filterEmployee, setFilterEmployee] = useState("all");
     const [filterTask, setFilterTask] = useState("all");
+    const [filterClient, setFilterClient] = useState("all");
+    const [filterJob, setFilterJob] = useState("all");
     const [filterDateFrom, setFilterDateFrom] = useState("");
     const [filterDateTo, setFilterDateTo] = useState("");
     const [employees, setEmployees] = useState<any[]>([]);
     const [allTasks, setAllTasks] = useState<any[]>([]);
+    const [allClients, setAllClients] = useState<any[]>([]);
+    const [allJobs, setAllJobs] = useState<any[]>([]);
 
-    // Client filters
-    const [filterJob, setFilterJob] = useState("all");
+    // Client filters (for client role)
     const [clientJobs, setClientJobs] = useState<any[]>([]);
 
     useEffect(() => {
@@ -92,6 +97,8 @@ export default function TimeTrackingPage() {
         } else if (userRole === 'admin') {
             fetchEmployees();
             fetchAllTasks();
+            fetchAllClients();
+            fetchAllJobs();
             fetchTimeEntries();
             fetchTaskTimeTotals();
         } else if (userRole === 'client') {
@@ -99,6 +106,27 @@ export default function TimeTrackingPage() {
             fetchProcessTimeGroups();
         }
     }, [userRole]);
+
+    // Update job filter when client filter changes
+    useEffect(() => {
+        if (filterClient === 'all') {
+            fetchAllJobs();
+        } else {
+            // Fetch jobs for selected client
+            fetch(`/api/jobs?client_id=${filterClient}&limit=1000`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        setAllJobs(data.data || []);
+                    }
+                })
+                .catch(err => console.error('Error fetching jobs for client:', err));
+        }
+        // Reset job filter if client changes
+        if (filterClient !== 'all') {
+            setFilterJob('all');
+        }
+    }, [filterClient]);
 
     // Timer effect
     useEffect(() => {
@@ -135,6 +163,26 @@ export default function TimeTrackingPage() {
             if (data.success) setAllTasks(data.data);
         } catch (error) {
             console.error('Error fetching tasks:', error);
+        }
+    };
+
+    const fetchAllClients = async () => {
+        try {
+            const response = await fetch('/api/clients');
+            const data = await response.json();
+            if (data.success) setAllClients(data.data || []);
+        } catch (error) {
+            console.error('Error fetching clients:', error);
+        }
+    };
+
+    const fetchAllJobs = async () => {
+        try {
+            const response = await fetch('/api/jobs?limit=1000');
+            const data = await response.json();
+            if (data.success) setAllJobs(data.data || []);
+        } catch (error) {
+            console.error('Error fetching jobs:', error);
         }
     };
 
@@ -207,17 +255,41 @@ export default function TimeTrackingPage() {
         try {
             const params = new URLSearchParams();
             if (filterEmployee && filterEmployee !== 'all') params.append('employee_id', filterEmployee);
+            if (filterTask && filterTask !== 'all') params.append('task_id', filterTask);
             if (filterDateFrom) params.append('date_from', filterDateFrom);
-            if (filterDateTo) params.append('date_to', filterDateTo);
+            if (filterDateTo) {
+                // Add time to end of day for proper date range filtering
+                const endDate = new Date(filterDateTo);
+                endDate.setHours(23, 59, 59, 999);
+                params.append('date_to', endDate.toISOString());
+            } else {
+                params.append('date_to', filterDateTo);
+            }
 
             const response = await fetch(`/api/time-entries?${params.toString()}`);
             const data = await response.json();
 
             if (data.success) {
-                setTimeEntries(data.data);
+                let filteredData = data.data || [];
+                
+                // Filter by client if selected
+                if (filterClient && filterClient !== 'all' && filteredData.length > 0) {
+                    filteredData = filteredData.filter((entry: TimeEntry) => 
+                        entry.task_assignment?.task?.job?.client?.id === filterClient
+                    );
+                }
+                
+                // Filter by job if selected
+                if (filterJob && filterJob !== 'all' && filteredData.length > 0) {
+                    filteredData = filteredData.filter((entry: TimeEntry) => 
+                        entry.task_assignment?.task?.job?.id === filterJob
+                    );
+                }
+                
+                setTimeEntries(filteredData);
                 // Check for active timer (employees only)
                 if (userRole === 'employee') {
-                    const active = data.data.find((entry: TimeEntry) => !entry.end_time);
+                    const active = filteredData.find((entry: TimeEntry) => !entry.end_time);
                     if (active) {
                         setActiveTimer(active);
                         setSelectedTask(active.task_assignment.task.id);
@@ -415,15 +487,18 @@ export default function TimeTrackingPage() {
 
             {/* Admin Filters */}
             {isAdmin && (
-                <Card>
+                <Card className="border-2">
                     <CardHeader>
-                        <CardTitle>Filters</CardTitle>
-                        <CardDescription>Filter time entries and view totals</CardDescription>
+                        <CardTitle className="flex items-center gap-2">
+                            <BarChart3 className="h-5 w-5" />
+                            Filters & Reporting
+                        </CardTitle>
+                        <CardDescription>Filter time entries by employee, task, or date range to analyze who did what and when</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <div className="grid grid-cols-4 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             <div className="space-y-2">
-                                <Label>Employee</Label>
+                                <Label className="font-semibold">Employee</Label>
                                 <Select value={filterEmployee} onValueChange={(value) => {
                                     setFilterEmployee(value);
                                     fetchTimeEntries();
@@ -442,8 +517,57 @@ export default function TimeTrackingPage() {
                                 </Select>
                             </div>
                             <div className="space-y-2">
-                                <Label>Task</Label>
-                                <Select value={filterTask} onValueChange={setFilterTask}>
+                                <Label className="font-semibold">Client</Label>
+                                <Select value={filterClient} onValueChange={(value) => {
+                                    setFilterClient(value);
+                                    setFilterJob('all'); // Reset job filter when client changes
+                                    fetchTimeEntries();
+                                }}>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="All clients" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All clients</SelectItem>
+                                        {allClients.map((client) => (
+                                            <SelectItem key={client.id} value={client.id}>
+                                                {client.company_name || client.full_name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="font-semibold">Job</Label>
+                                <Select 
+                                    value={filterJob} 
+                                    onValueChange={(value) => {
+                                        setFilterJob(value);
+                                        fetchTimeEntries();
+                                    }}
+                                    disabled={filterClient === 'all' ? false : false}
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="All jobs" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All jobs</SelectItem>
+                                        {(filterClient && filterClient !== 'all' 
+                                            ? allJobs.filter(job => job.client_id === filterClient)
+                                            : allJobs
+                                        ).map((job) => (
+                                            <SelectItem key={job.id} value={job.id}>
+                                                {job.job_name} {job.job_number ? `(${job.job_number})` : ''}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="font-semibold">Task</Label>
+                                <Select value={filterTask} onValueChange={(value) => {
+                                    setFilterTask(value);
+                                    fetchTimeEntries();
+                                }}>
                                     <SelectTrigger>
                                         <SelectValue placeholder="All tasks" />
                                     </SelectTrigger>
@@ -458,7 +582,7 @@ export default function TimeTrackingPage() {
                                 </Select>
                             </div>
                             <div className="space-y-2">
-                                <Label>From Date</Label>
+                                <Label className="font-semibold">From Date</Label>
                                 <Input
                                     type="date"
                                     value={filterDateFrom}
@@ -469,7 +593,7 @@ export default function TimeTrackingPage() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label>To Date</Label>
+                                <Label className="font-semibold">To Date</Label>
                                 <Input
                                     type="date"
                                     value={filterDateTo}
@@ -479,6 +603,65 @@ export default function TimeTrackingPage() {
                                     }}
                                 />
                             </div>
+                        </div>
+                        {/* Quick Date Filters */}
+                        <div className="mt-4 pt-4 border-t flex flex-wrap gap-2">
+                            <span className="text-sm text-muted-foreground self-center">Quick filters:</span>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    const today = new Date();
+                                    setFilterDateFrom(today.toISOString().split('T')[0]);
+                                    setFilterDateTo(today.toISOString().split('T')[0]);
+                                    fetchTimeEntries();
+                                }}
+                            >
+                                Today
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    const today = new Date();
+                                    const weekAgo = new Date(today);
+                                    weekAgo.setDate(today.getDate() - 7);
+                                    setFilterDateFrom(weekAgo.toISOString().split('T')[0]);
+                                    setFilterDateTo(today.toISOString().split('T')[0]);
+                                    fetchTimeEntries();
+                                }}
+                            >
+                                This Week
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    const today = new Date();
+                                    const monthAgo = new Date(today);
+                                    monthAgo.setMonth(today.getMonth() - 1);
+                                    setFilterDateFrom(monthAgo.toISOString().split('T')[0]);
+                                    setFilterDateTo(today.toISOString().split('T')[0]);
+                                    fetchTimeEntries();
+                                }}
+                            >
+                                This Month
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setFilterEmployee('all');
+                                    setFilterClient('all');
+                                    setFilterJob('all');
+                                    setFilterTask('all');
+                                    setFilterDateFrom('');
+                                    setFilterDateTo('');
+                                    fetchTimeEntries();
+                                }}
+                            >
+                                Clear All
+                            </Button>
                         </div>
                     </CardContent>
                 </Card>

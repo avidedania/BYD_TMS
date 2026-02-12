@@ -7,7 +7,6 @@ const updateEmployeeSchema = z.object({
     full_name: z.string().min(2, 'Name must be at least 2 characters').optional(),
     phone: z.string().optional(),
     department: z.string().min(1, 'Department is required').optional(),
-    hourly_rate: z.number().positive('Hourly rate must be positive').optional(),
     is_active: z.boolean().optional(),
 })
 

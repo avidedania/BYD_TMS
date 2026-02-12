@@ -127,7 +127,14 @@ export function SearchResults({ results, query, loading = false }: SearchResults
                             <CardHeader className="pb-3">
                                 <div className="flex items-start justify-between">
                                     <div className="space-y-1 flex-1">
-                                        <CardTitle className="text-base">{job.job_name}</CardTitle>
+                                        <div className="flex items-center gap-2">
+                                            <CardTitle className="text-base">{job.job_name}</CardTitle>
+                                            {job.job_number && (
+                                                <Badge variant="outline" className="font-mono text-xs">
+                                                    {job.job_number}
+                                                </Badge>
+                                            )}
+                                        </div>
                                         <CardDescription className="line-clamp-2">
                                             {job.description || 'No description'}
                                         </CardDescription>

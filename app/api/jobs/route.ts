@@ -9,6 +9,11 @@ const createJobSchema = z.object({
     start_date: z.string().optional(),
     end_date: z.string().optional(),
     status: z.enum(['active', 'on_hold', 'completed', 'cancelled']).default('active'),
+    brand: z.string().max(100).optional(),
+    medium: z.string().max(50).optional(),
+    size: z.string().max(50).optional(),
+    quantity: z.number().int().positive().optional(),
+    priority: z.enum(['low', 'medium', 'high']).default('medium'),
     process_ids: z.array(z.string().uuid()).optional(), // Selected processes for this job
 })
 
@@ -19,6 +24,7 @@ export async function GET(request: Request) {
         const search = searchParams.get('search') || ''
         const client_id = searchParams.get('client_id') || ''
         const status = searchParams.get('status') || ''
+        const priority = searchParams.get('priority') || ''
 
         const supabase = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -31,16 +37,22 @@ export async function GET(request: Request) {
             }
         )
 
+        // Pagination support
+        const page = parseInt(searchParams.get('page') || '1')
+        const limit = parseInt(searchParams.get('limit') || '20')
+        const offset = (page - 1) * limit
+
         let query = supabase
             .from('jobs')
             .select(`
         *,
         client:clients(id, full_name, company_name)
-      `)
+      `, { count: 'exact' })
             .order('created_at', { ascending: false })
+            .range(offset, offset + limit - 1)
 
         if (search) {
-            query = query.ilike('job_name', `%${search}%`)
+            query = query.or(`job_name.ilike.%${search}%,job_number.ilike.%${search}%`)
         }
 
         if (client_id) {
@@ -51,14 +63,21 @@ export async function GET(request: Request) {
             query = query.eq('status', status)
         }
 
-        const { data: jobs, error } = await query
+        if (priority) {
+            query = query.eq('priority', priority)
+        }
+
+        const { data: jobs, error, count } = await query
 
         if (error) throw error
 
         return NextResponse.json({
             success: true,
-            data: jobs,
-            total: jobs?.length || 0
+            data: jobs || [],
+            total: count || 0,
+            page,
+            limit,
+            totalPages: Math.ceil((count || 0) / limit)
         })
     } catch (error: any) {
         console.error('Error fetching jobs:', error)
@@ -88,9 +107,41 @@ export async function POST(request: Request) {
 
         const { process_ids, ...jobData } = validatedData
 
+        // Generate job number before inserting
+        let jobNumber: string
+        const { data: jobNumberResult, error: jobNumberError } = await supabase
+            .rpc('generate_job_number')
+
+        if (jobNumberError) {
+            // Fallback: generate manually if RPC fails
+            console.warn('RPC generate_job_number failed, using fallback:', jobNumberError)
+            const currentYear = new Date().getFullYear()
+            const { data: existingJobs } = await supabase
+                .from('jobs')
+                .select('job_number')
+                .like('job_number', `JOB-${currentYear}-%`)
+                .order('job_number', { ascending: false })
+                .limit(1)
+
+            let nextSeq = 1
+            if (existingJobs && existingJobs.length > 0 && existingJobs[0].job_number) {
+                const lastNumber = existingJobs[0].job_number.match(/-(\d+)$/)
+                if (lastNumber) {
+                    nextSeq = parseInt(lastNumber[1]) + 1
+                }
+            }
+            jobNumber = `JOB-${currentYear}-${nextSeq.toString().padStart(3, '0')}`
+        } else {
+            jobNumber = jobNumberResult
+        }
+
+        // Insert job with generated job number
         const { data: job, error } = await supabase
             .from('jobs')
-            .insert(jobData)
+            .insert({
+                ...jobData,
+                job_number: jobNumber
+            })
             .select(`
         *,
         client:clients(id, full_name, company_name)

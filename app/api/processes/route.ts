@@ -6,6 +6,7 @@ const createProcessSchema = z.object({
     name: z.string().min(1, 'Process name is required'),
     description: z.string().optional(),
     sequence_number: z.number().int().positive('Sequence number must be positive'),
+    hourly_rate: z.number().nonnegative('Hourly rate must be non-negative').default(0),
     is_active: z.boolean().default(true),
 })
 
@@ -13,6 +14,7 @@ const updateProcessSchema = z.object({
     name: z.string().min(1).optional(),
     description: z.string().optional(),
     sequence_number: z.number().int().positive().optional(),
+    hourly_rate: z.number().nonnegative().optional(),
     is_active: z.boolean().optional(),
 })
 

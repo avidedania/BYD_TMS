@@ -33,11 +33,11 @@ export async function GET() {
                 .from('clients')
                 .select('*', { count: 'exact', head: true }),
 
-            // Active jobs (in_progress status)
+            // Active jobs (active status - matching your schema)
             supabase
                 .from('jobs')
                 .select('*', { count: 'exact', head: true })
-                .eq('status', 'in_progress'),
+                .eq('status', 'active'),
 
             // Pending tasks
             supabase

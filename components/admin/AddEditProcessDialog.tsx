@@ -34,6 +34,7 @@ const processSchema = z.object({
     name: z.string().min(1, "Process name is required"),
     description: z.string().optional(),
     sequence_order: z.coerce.number().min(1, "Sequence order must be at least 1"),
+    hourly_rate: z.coerce.number().nonnegative("Hourly rate must be non-negative").default(0),
     is_active: z.boolean().default(true),
 });
 
@@ -54,6 +55,7 @@ export function AddEditProcessDialog({ open, onClose, process, onProcessSaved }:
             name: "",
             description: "",
             sequence_order: 1,
+            hourly_rate: 0,
             is_active: true,
         },
     });
@@ -65,6 +67,7 @@ export function AddEditProcessDialog({ open, onClose, process, onProcessSaved }:
                     name: process.name,
                     description: process.description || "",
                     sequence_order: process.sequence_order,
+                    hourly_rate: process.hourly_rate || 0,
                     is_active: process.is_active,
                 });
             } else {
@@ -72,6 +75,7 @@ export function AddEditProcessDialog({ open, onClose, process, onProcessSaved }:
                     name: "",
                     description: "",
                     sequence_order: 1,
+                    hourly_rate: 0,
                     is_active: true,
                 });
             }
@@ -149,6 +153,28 @@ export function AddEditProcessDialog({ open, onClose, process, onProcessSaved }:
                                     <FormControl>
                                         <Textarea placeholder="Brief description of this process step..." {...field} />
                                     </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="hourly_rate"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Hourly Rate ($)</FormLabel>
+                                    <FormControl>
+                                        <Input 
+                                            type="number" 
+                                            step="0.01" 
+                                            min="0" 
+                                            placeholder="0.00"
+                                            {...field} 
+                                            onChange={e => field.onChange(parseFloat(e.target.value) || 0)} 
+                                        />
+                                    </FormControl>
+                                    <FormDescription>Hourly rate for this process (e.g., Design: $50/hr, Copywriting: $40/hr)</FormDescription>
                                     <FormMessage />
                                 </FormItem>
                             )}

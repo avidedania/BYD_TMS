@@ -19,6 +19,7 @@ interface Job {
     job_name: string;
     client: { full_name: string; company_name: string };
     status: string;
+    priority?: string;
     start_date?: string;
     end_date?: string;
     created_at: string;
@@ -32,12 +33,19 @@ const statusColors: Record<string, string> = {
     cancelled: "destructive",
 };
 
+const priorityColors: Record<string, string> = {
+    low: "secondary",
+    medium: "default",
+    high: "destructive",
+};
+
 export default function JobsPage() {
     const { toast } = useToast();
     const [jobs, setJobs] = useState<Job[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
+    const [priorityFilter, setPriorityFilter] = useState("all");
 
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -51,6 +59,7 @@ export default function JobsPage() {
             const params = new URLSearchParams();
             if (search) params.append("search", search);
             if (statusFilter !== "all") params.append("status", statusFilter);
+            if (priorityFilter !== "all") params.append("priority", priorityFilter);
 
             const response = await fetch(`/api/jobs?${params.toString()}`);
             const data = await response.json();
@@ -73,7 +82,7 @@ export default function JobsPage() {
 
     useEffect(() => {
         fetchJobs();
-    }, [search, statusFilter]);
+    }, [search, statusFilter, priorityFilter]);
 
     const handleDelete = async (jobId: string) => {
         try {
@@ -147,6 +156,18 @@ export default function JobsPage() {
                                 <SelectItem value="cancelled">Cancelled</SelectItem>
                             </SelectContent>
                         </Select>
+
+                        <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                            <SelectTrigger className="w-[180px]">
+                                <SelectValue placeholder="Priority" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Priority</SelectItem>
+                                <SelectItem value="low">Low</SelectItem>
+                                <SelectItem value="medium">Medium</SelectItem>
+                                <SelectItem value="high">High</SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
 
                     {loading ? (
@@ -167,9 +188,11 @@ export default function JobsPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>Job Number</TableHead>
                                         <TableHead>Job Name</TableHead>
                                         <TableHead>Client</TableHead>
                                         <TableHead>Status</TableHead>
+                                        <TableHead>Priority</TableHead>
                                         <TableHead>Start Date</TableHead>
                                         <TableHead>End Date</TableHead>
                                         <TableHead className="text-right">Actions</TableHead>
@@ -185,12 +208,24 @@ export default function JobsPage() {
                                                 setIsDetailsOpen(true);
                                             }}
                                         >
-                                            <TableCell className="font-medium">{job.job_name}</TableCell>
+                                        <TableCell className="font-mono text-sm">
+                                            {job.job_number || "-"}
+                                        </TableCell>
+                                        <TableCell className="font-medium">{job.job_name}</TableCell>
                                             <TableCell>{job.client?.company_name || "-"}</TableCell>
                                             <TableCell>
                                                 <Badge variant={statusColors[job.status] as any}>
                                                     {job.status.replace("_", " ")}
                                                 </Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                                {job.priority ? (
+                                                    <Badge variant={priorityColors[job.priority] as any}>
+                                                        {job.priority.charAt(0).toUpperCase() + job.priority.slice(1)}
+                                                    </Badge>
+                                                ) : (
+                                                    <span className="text-muted-foreground">-</span>
+                                                )}
                                             </TableCell>
                                             <TableCell>{job.start_date ? new Date(job.start_date).toLocaleDateString() : "-"}</TableCell>
                                             <TableCell>{job.end_date ? new Date(job.end_date).toLocaleDateString() : "-"}</TableCell>

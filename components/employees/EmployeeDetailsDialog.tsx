@@ -92,15 +92,6 @@ export function EmployeeDetailsDialog({ open, onClose, employee }: EmployeeDetai
                                 <p className="text-sm">{employee.department}</p>
                             </div>
                         )}
-                        {employee.hourly_rate && (
-                            <div>
-                                <div className="flex items-center gap-2 mb-2">
-                                    <DollarSign className="h-4 w-4 text-muted-foreground" />
-                                    <p className="text-sm font-medium">Hourly Rate</p>
-                                </div>
-                                <p className="text-sm">${employee.hourly_rate}/hour</p>
-                            </div>
-                        )}
                     </div>
 
                     <Separator />

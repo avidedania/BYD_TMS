@@ -23,6 +23,7 @@ interface AnalyticsData {
         in_progress: number;
         completed: number;
         on_hold: number;
+        cancelled?: number;
     };
     employeeWorkload: Array<{
         name: string;
@@ -92,12 +93,13 @@ export function DashboardCharts() {
     ].filter(item => item.value > 0);
 
     // Transform job stats for bar chart
+    // Filter out zero values and show only statuses with data
     const jobStatusData = [
-        { name: "Pending", value: analytics.jobStats.pending },
         { name: "In Progress", value: analytics.jobStats.in_progress },
         { name: "Completed", value: analytics.jobStats.completed },
         { name: "On Hold", value: analytics.jobStats.on_hold },
-    ];
+        ...(analytics.jobStats.cancelled > 0 ? [{ name: "Cancelled", value: analytics.jobStats.cancelled }] : []),
+    ].filter(item => item.value > 0); // Only show statuses with data
 
     // Transform priority stats for pie chart
     const priorityData = [
@@ -158,13 +160,19 @@ export function DashboardCharts() {
                     </div>
                 </CardHeader>
                 <CardContent>
-                    <SimpleBarChart
-                        data={jobStatusData}
-                        dataKey="value"
-                        xAxisKey="name"
-                        color={CHART_COLORS.primary}
-                        height={300}
-                    />
+                    {jobStatusData.length > 0 ? (
+                        <SimpleBarChart
+                            data={jobStatusData}
+                            dataKey="value"
+                            xAxisKey="name"
+                            color={CHART_COLORS.primary}
+                            height={300}
+                        />
+                    ) : (
+                        <div className="h-[300px] flex items-center justify-center text-muted-foreground">
+                            No job data available
+                        </div>
+                    )}
                 </CardContent>
             </Card>
 

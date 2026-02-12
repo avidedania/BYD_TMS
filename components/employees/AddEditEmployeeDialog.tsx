@@ -16,7 +16,6 @@ interface Employee {
     full_name: string;
     phone?: string;
     department: string;
-    hourly_rate: number;
     is_active: boolean;
 }
 
@@ -41,7 +40,6 @@ export function AddEditEmployeeDialog({
         full_name: employee?.full_name || "",
         phone: employee?.phone || "",
         department: employee?.department || "",
-        hourly_rate: employee?.hourly_rate || 0,
         is_active: employee?.is_active ?? true,
     });
 
@@ -133,7 +131,6 @@ export function AddEditEmployeeDialog({
             full_name: "",
             phone: "",
             department: "",
-            hourly_rate: 0,
             is_active: true,
         });
         setError("");
@@ -268,21 +265,6 @@ export function AddEditEmployeeDialog({
                         />
                     </div>
 
-                    <div className="space-y-2">
-                        <Label htmlFor="hourly_rate">Hourly Rate ($) *</Label>
-                        <Input
-                            id="hourly_rate"
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={formData.hourly_rate}
-                            onChange={(e) =>
-                                setFormData({ ...formData, hourly_rate: parseFloat(e.target.value) || 0 })
-                            }
-                            required
-                            disabled={loading}
-                        />
-                    </div>
 
                     {isEdit && (
                         <div className="space-y-2">

@@ -24,6 +24,7 @@ export async function GET(request: Request) {
         const search = searchParams.get('search') || ''
         const job_id = searchParams.get('job_id') || ''
         const status = searchParams.get('status') || ''
+        const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!) : null
 
         const supabase = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -74,6 +75,10 @@ export async function GET(request: Request) {
 
         if (status) {
             query = query.eq('status', status)
+        }
+
+        if (limit && limit > 0) {
+            query = query.limit(limit)
         }
 
         const { data: tasks, error } = await query

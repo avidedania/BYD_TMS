@@ -33,7 +33,6 @@ interface Employee {
     full_name: string;
     phone?: string;
     department: string;
-    hourly_rate: number;
     is_active: boolean;
     created_at: string;
 }
@@ -203,7 +202,6 @@ export default function EmployeesPage() {
                                         <TableHead>Name</TableHead>
                                         <TableHead>Email</TableHead>
                                         <TableHead>Department</TableHead>
-                                        <TableHead>Hourly Rate</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead className="text-right">Actions</TableHead>
                                     </TableRow>
@@ -221,7 +219,6 @@ export default function EmployeesPage() {
                                             <TableCell className="font-medium">{employee.full_name}</TableCell>
                                             <TableCell>{employee.email}</TableCell>
                                             <TableCell>{employee.department}</TableCell>
-                                            <TableCell>${employee.hourly_rate.toFixed(2)}</TableCell>
                                             <TableCell>
                                                 <Badge variant={employee.is_active ? "default" : "secondary"}>
                                                     {employee.is_active ? "Active" : "Inactive"}

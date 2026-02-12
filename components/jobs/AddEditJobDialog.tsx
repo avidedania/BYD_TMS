@@ -21,11 +21,17 @@ import { AttachmentSection } from "@/components/attachments/AttachmentSection";
 interface Job {
     id: string;
     job_name: string;
+    job_number?: string;
     description?: string;
     client_id: string;
     start_date?: string;
     end_date?: string;
     status: string;
+    brand?: string;
+    medium?: string;
+    size?: string;
+    quantity?: number;
+    priority?: string;
 }
 
 interface AddEditJobDialogProps {
@@ -57,6 +63,11 @@ export function AddEditJobDialog({
         start_date: job?.start_date || "",
         end_date: job?.end_date || "",
         status: job?.status || "active",
+        brand: job?.brand || "",
+        medium: job?.medium || "",
+        size: job?.size || "",
+        quantity: job?.quantity || "",
+        priority: job?.priority || "medium",
     });
 
     useEffect(() => {
@@ -143,6 +154,11 @@ export function AddEditJobDialog({
             start_date: "",
             end_date: "",
             status: "active",
+            brand: "",
+            medium: "",
+            size: "",
+            quantity: "",
+            priority: "medium",
         });
         setError("");
         onClose();
@@ -166,6 +182,17 @@ export function AddEditJobDialog({
                     )}
 
                     <div className="grid grid-cols-2 gap-4">
+                        {isEdit && job?.job_number && (
+                            <div className="col-span-2 space-y-2">
+                                <Label htmlFor="job_number">Job Number</Label>
+                                <Input
+                                    id="job_number"
+                                    value={job.job_number}
+                                    disabled
+                                    className="bg-muted"
+                                />
+                            </div>
+                        )}
                         <div className="col-span-2 space-y-2">
                             <Label htmlFor="job_name">Job Name *</Label>
                             <Input
@@ -247,6 +274,77 @@ export function AddEditJobDialog({
                                 onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
                                 disabled={loading}
                             />
+                        </div>
+
+                        {/* New Fields: Brand, Medium, Size, Quantity, Priority */}
+                        <div className="space-y-2">
+                            <Label htmlFor="brand">Brand</Label>
+                            <Input
+                                id="brand"
+                                value={formData.brand}
+                                onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
+                                disabled={loading}
+                                placeholder="e.g., Nike, Adidas"
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="medium">Medium</Label>
+                            <Input
+                                id="medium"
+                                value={formData.medium}
+                                onChange={(e) => setFormData({ ...formData, medium: e.target.value })}
+                                disabled={loading}
+                                placeholder="e.g., Digital, Print"
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="size">Size (Optional)</Label>
+                            <Input
+                                id="size"
+                                value={formData.size}
+                                onChange={(e) => setFormData({ ...formData, size: e.target.value })}
+                                disabled={loading}
+                                placeholder="e.g., A4, 1080x1920, 1920x1080"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Dimensions or size specification for deliverables (e.g., poster size, screen resolution, print dimensions)
+                            </p>
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="quantity">Quantity (Optional)</Label>
+                            <Input
+                                id="quantity"
+                                type="number"
+                                value={formData.quantity}
+                                onChange={(e) => setFormData({ ...formData, quantity: e.target.value ? parseInt(e.target.value) : "" })}
+                                disabled={loading}
+                                placeholder="e.g., 1000"
+                                min="1"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Number of units or pieces to be produced (e.g., 1000 flyers, 50 posters, 1 video)
+                            </p>
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="priority">Priority</Label>
+                            <Select
+                                value={formData.priority}
+                                onValueChange={(value) => setFormData({ ...formData, priority: value })}
+                                disabled={loading}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="low">Low</SelectItem>
+                                    <SelectItem value="medium">Medium</SelectItem>
+                                    <SelectItem value="high">High</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         {/* Process Selection - Only for new jobs */}

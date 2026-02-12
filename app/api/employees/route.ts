@@ -8,7 +8,6 @@ const createEmployeeSchema = z.object({
     full_name: z.string().min(2, 'Name must be at least 2 characters'),
     phone: z.string().optional(),
     department: z.string().min(1, 'Department is required'),
-    hourly_rate: z.number().positive('Hourly rate must be positive'),
     is_active: z.boolean().default(true),
 })
 
@@ -122,7 +121,6 @@ export async function POST(request: Request) {
                 full_name: validatedData.full_name,
                 phone: validatedData.phone || null,
                 department: validatedData.department,
-                hourly_rate: validatedData.hourly_rate,
                 is_active: validatedData.is_active,
             })
             .select()

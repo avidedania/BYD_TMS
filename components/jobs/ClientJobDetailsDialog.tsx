@@ -12,15 +12,14 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Building2, User, Calendar, Clock, FileText, Briefcase, CheckCircle, XCircle, MessageSquare } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Building2, User, Calendar, Clock, FileText, Briefcase, CheckCircle, XCircle, MessageSquare, Circle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
 import { CommentSection } from "@/components/comments/CommentSection";
 import { FileUpload } from "@/components/attachments/FileUpload";
 import { AttachmentList } from "@/components/attachments/AttachmentList";
-
-import { Paperclip } from "lucide-react";
 import { TaskDetailsDialog } from "@/components/tasks/TaskDetailsDialog";
 
 interface ClientJobDetailsDialogProps {
@@ -47,7 +46,7 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
 
     useEffect(() => {
         if (open && job) {
-            setFullJob(job); // Initialize with passed data
+            setFullJob(job);
             fetchJobDetails();
         }
     }, [open, job]);
@@ -81,7 +80,7 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
                 toast.success(`Process ${action === 'approve' ? 'approved' : 'rejected'}`);
                 setRejectingProcessId(null);
                 setRejectionComment("");
-                fetchJobDetails(); // Refresh
+                fetchJobDetails();
             } else {
                 toast.error(data.error || `Failed to ${action} process`);
             }
@@ -93,7 +92,6 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
 
     if (!job) return null;
 
-    // Use fullJob for rendering if available, otherwise fallback to job (partial)
     const displayJob = fullJob || job;
 
     const formatDate = (date: string | null) => {
@@ -117,192 +115,287 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
 
     return (
         <Dialog open={open} onOpenChange={onClose}>
-            <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                    <DialogTitle className="text-2xl">{displayJob.job_name}</DialogTitle>
-                    <DialogDescription>
-                        Project Details and Progress
-                    </DialogDescription>
+            <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader className="pb-4 border-b">
+                    <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                            <DialogTitle className="text-3xl font-bold mb-2">{displayJob.job_name}</DialogTitle>
+                            <DialogDescription className="text-base">
+                                Complete project details and progress tracking
+                            </DialogDescription>
+                        </div>
+                        <Badge 
+                            variant={statusColors[displayJob.status || 'active'] as any}
+                            className="text-sm px-3 py-1.5"
+                        >
+                            {(displayJob.status || 'active').replace("_", " ").toUpperCase()}
+                        </Badge>
+                    </div>
+                    {displayJob.job_number && (
+                        <p className="text-sm font-mono text-muted-foreground mt-2">
+                            Project Number: {displayJob.job_number}
+                        </p>
+                    )}
                 </DialogHeader>
 
                 {loading ? (
-                    <div className="flex items-center justify-center py-12">
-                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    <div className="flex items-center justify-center py-16">
+                        <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
                     </div>
                 ) : (
-                    <div className="space-y-6 mt-4">
-                        {/* Status */}
-                        <div>
-                            <p className="text-sm font-medium text-muted-foreground mb-2">Status</p>
-                            <Badge variant={statusColors[displayJob.status || 'active'] as any}>
-                                {(displayJob.status || 'active').replace("_", " ").toUpperCase()}
-                            </Badge>
-                        </div>
-
-                        <Separator />
-
-                        {/* Description */}
-                        {displayJob.description && (
-                            <>
-                                <div>
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <FileText className="h-4 w-4 text-muted-foreground" />
-                                        <p className="text-sm font-medium">Description</p>
+                    <div className="space-y-6 mt-6">
+                        {/* Project Information - Large Card */}
+                        <Card className="border-2">
+                            <CardHeader className="pb-4">
+                                <CardTitle className="text-xl flex items-center gap-2">
+                                    <FileText className="h-6 w-6 text-primary" />
+                                    Project Information
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-6">
+                                {/* Description */}
+                                {displayJob.description && (
+                                    <div className="space-y-2">
+                                        <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Description</p>
+                                        <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">
+                                            {displayJob.description}
+                                        </p>
                                     </div>
-                                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">
-                                        {displayJob.description}
-                                    </p>
+                                )}
+
+                                {/* Dates */}
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t">
+                                    <div className="space-y-2">
+                                        <div className="flex items-center gap-2 mb-3">
+                                            <Calendar className="h-5 w-5 text-muted-foreground" />
+                                            <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Start Date</p>
+                                        </div>
+                                        <p className="text-lg font-medium text-foreground">{formatDate(displayJob.start_date)}</p>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <div className="flex items-center gap-2 mb-3">
+                                            <Calendar className="h-5 w-5 text-muted-foreground" />
+                                            <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">End Date</p>
+                                        </div>
+                                        <p className="text-lg font-medium text-foreground">{formatDate(displayJob.end_date)}</p>
+                                    </div>
                                 </div>
-                                <Separator />
-                            </>
-                        )}
+                            </CardContent>
+                        </Card>
 
-                        {/* Job Progress (Processes & Tasks) */}
+                        {/* Job Progress - Large Card */}
                         {displayJob.job_processes && displayJob.job_processes.length > 0 && (
-                            <>
-                                <div>
-                                    <div className="flex items-center gap-2 mb-4">
-                                        <Briefcase className="h-4 w-4 text-muted-foreground" />
-                                        <p className="text-sm font-medium">Job Progress</p>
-                                    </div>
+                            <Card className="border-2">
+                                <CardHeader className="pb-4">
+                                    <CardTitle className="text-xl flex items-center gap-2">
+                                        <Briefcase className="h-6 w-6 text-primary" />
+                                        Project Progress
+                                    </CardTitle>
+                                    <p className="text-sm text-muted-foreground mt-1">
+                                        Track progress through each stage of your project
+                                    </p>
+                                </CardHeader>
+                                <CardContent>
                                     <div className="space-y-4">
                                         {displayJob.job_processes
                                             .sort((a: any, b: any) => a.process_lookup.sequence_number - b.process_lookup.sequence_number)
-                                            .map((jp: any) => {
+                                            .map((jp: any, index: number, arr: any[]) => {
                                                 const processTasks = displayJob.tasks?.filter((t: any) => t.process_id === jp.id) || [];
+                                                const completedTasks = processTasks.filter((t: any) => t.status === 'completed').length;
+                                                const totalTasks = processTasks.length;
+                                                const progressPercent = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+                                                
                                                 return (
-                                                    <div key={jp.id} className="border rounded-md overflow-hidden">
-                                                        <div className="bg-muted/40 p-3 flex justify-between items-center border-b">
-                                                            <h4 className="font-medium text-sm">{jp.process_lookup.name}</h4>
-                                                            <div className="flex items-center gap-2">
-                                                                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setActiveCommentProcessId(jp.id)}>
-                                                                    <MessageSquare className="h-3.5 w-3.5" />
-                                                                </Button>
-                                                                <span className="text-xs text-muted-foreground">
-                                                                    {processTasks.filter((t: any) => t.status === 'completed').length}/{processTasks.length} Tasks
-                                                                </span>
-                                                                <Badge variant={jp.status === 'completed' ? 'default' : 'outline'} className="text-xs">
-                                                                    {jp.status.toUpperCase().replace(/_/g, ' ')}
-                                                                </Badge>
-                                                                {/* Client ONLY sees buttons if submitted to THEM specifically */}
-                                                                {(jp.status === 'submitted_to_client') && (
-                                                                    <div className="flex gap-2 ml-2">
-                                                                        <Button size="sm" variant="outline" className="h-6 px-2 text-green-600 hover:text-green-700 hover:bg-green-50" onClick={() => handleProcessAction(jp.id, 'approve')}>
-                                                                            <CheckCircle className="h-3 w-3 mr-1" /> Approve
-                                                                        </Button>
-                                                                        <Button size="sm" variant="outline" className="h-6 px-2 text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => setRejectingProcessId(jp.id)}>
-                                                                            <XCircle className="h-3 w-3 mr-1" /> Reject
-                                                                        </Button>
+                                                    <Card key={jp.id} className="border-2 overflow-hidden">
+                                                        <CardHeader className="pb-3 bg-muted/30 border-b">
+                                                            <div className="flex items-start justify-between gap-4">
+                                                                <div className="flex-1">
+                                                                    <div className="flex items-center gap-3 mb-2">
+                                                                        <div className={`h-8 w-8 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
+                                                                            jp.status === 'completed' || jp.status === 'approved' 
+                                                                                ? 'border-green-500 bg-green-50 dark:bg-green-900/20' 
+                                                                                : jp.status === 'submitted_to_client'
+                                                                                ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                                                                                : 'border-primary/50 bg-primary/5'
+                                                                        }`}>
+                                                                            {jp.status === 'completed' || jp.status === 'approved' ? (
+                                                                                <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400" />
+                                                                            ) : (
+                                                                                <Circle className="h-4 w-4 text-primary" />
+                                                                            )}
+                                                                        </div>
+                                                                        <div className="flex-1">
+                                                                            <CardTitle className="text-lg">{jp.process_lookup.name}</CardTitle>
+                                                                            {jp.process_lookup.description && (
+                                                                                <p className="text-xs text-muted-foreground mt-1">
+                                                                                    {jp.process_lookup.description}
+                                                                                </p>
+                                                                            )}
+                                                                        </div>
                                                                     </div>
-                                                                )}
+                                                                    {totalTasks > 0 && (
+                                                                        <div className="mt-3">
+                                                                            <div className="flex items-center justify-between text-sm mb-1">
+                                                                                <span className="font-medium text-foreground">
+                                                                                    {completedTasks} of {totalTasks} tasks completed
+                                                                                </span>
+                                                                                <span className="text-muted-foreground">{Math.round(progressPercent)}%</span>
+                                                                            </div>
+                                                                            <div className="w-full bg-muted rounded-full h-2">
+                                                                                <div 
+                                                                                    className="bg-primary h-2 rounded-full transition-all"
+                                                                                    style={{ width: `${progressPercent}%` }}
+                                                                                />
+                                                                            </div>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                                <div className="flex items-center gap-2 flex-shrink-0">
+                                                                    <Badge 
+                                                                        variant={jp.status === 'completed' || jp.status === 'approved' ? 'default' : 'outline'} 
+                                                                        className="text-xs font-medium capitalize"
+                                                                    >
+                                                                        {jp.status.replace(/_/g, ' ')}
+                                                                    </Badge>
+                                                                    <Button 
+                                                                        variant="ghost" 
+                                                                        size="icon" 
+                                                                        className="h-8 w-8" 
+                                                                        onClick={() => setActiveCommentProcessId(jp.id)}
+                                                                    >
+                                                                        <MessageSquare className="h-4 w-4" />
+                                                                    </Button>
+                                                                    {/* Client Approval Actions */}
+                                                                    {(jp.status === 'submitted_to_client') && (
+                                                                        <div className="flex gap-2 ml-2">
+                                                                            <Button 
+                                                                                size="sm" 
+                                                                                variant="outline" 
+                                                                                className="h-8 px-3 text-green-600 hover:text-green-700 hover:bg-green-50 border-green-200" 
+                                                                                onClick={() => handleProcessAction(jp.id, 'approve')}
+                                                                            >
+                                                                                <CheckCircle className="h-4 w-4 mr-1.5" /> Approve
+                                                                            </Button>
+                                                                            <Button 
+                                                                                size="sm" 
+                                                                                variant="outline" 
+                                                                                className="h-8 px-3 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200" 
+                                                                                onClick={() => setRejectingProcessId(jp.id)}
+                                                                            >
+                                                                                <XCircle className="h-4 w-4 mr-1.5" /> Reject
+                                                                            </Button>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
                                                             </div>
-                                                        </div>
+                                                        </CardHeader>
+                                                        
+                                                        {/* Rejection Form */}
                                                         {rejectingProcessId === jp.id && (
-                                                            <div className="p-3 bg-red-50 border-b space-y-2">
+                                                            <div className="p-4 bg-red-50 dark:bg-red-900/20 border-b space-y-3">
+                                                                <p className="text-sm font-medium text-red-700 dark:text-red-400">Reason for Rejection</p>
                                                                 <Textarea
-                                                                    placeholder="Reason for rejection..."
+                                                                    placeholder="Please provide feedback on what needs to be changed..."
                                                                     value={rejectionComment}
                                                                     onChange={(e) => setRejectionComment(e.target.value)}
-                                                                    className="min-h-[60px] bg-white"
+                                                                    className="min-h-[80px] bg-white dark:bg-background"
                                                                 />
                                                                 <div className="flex gap-2 justify-end">
-                                                                    <Button variant="ghost" size="sm" onClick={() => setRejectingProcessId(null)}>Cancel</Button>
-                                                                    <Button size="sm" variant="destructive" onClick={() => handleProcessAction(jp.id, 'reject', rejectionComment)}>Confirm Reject</Button>
+                                                                    <Button variant="ghost" size="sm" onClick={() => {
+                                                                        setRejectingProcessId(null);
+                                                                        setRejectionComment("");
+                                                                    }}>
+                                                                        Cancel
+                                                                    </Button>
+                                                                    <Button size="sm" variant="destructive" onClick={() => handleProcessAction(jp.id, 'reject', rejectionComment)}>
+                                                                        Confirm Rejection
+                                                                    </Button>
                                                                 </div>
                                                             </div>
                                                         )}
-                                                        <div className="p-3 space-y-2 bg-card">
+                                                        
+                                                        {/* Tasks List */}
+                                                        <CardContent className="p-4">
                                                             {processTasks.length > 0 ? (
-                                                                processTasks.map((task: any) => (
-                                                                    <div key={task.id}
-                                                                        className="flex justify-between items-center p-2 rounded-md border bg-background hover:bg-muted/50 transition-colors cursor-pointer"
-                                                                        onClick={() => setSelectedTask(task)}
-                                                                    >
-                                                                        <div className="flex flex-col">
-                                                                            <span className="text-sm font-medium">{task.task_name}</span>
-                                                                            {task.task_assignments?.[0]?.employee && (
-                                                                                <span className="text-xs text-muted-foreground flex items-center mt-1">
-                                                                                    <User className="h-3 w-3 mr-1" />
-                                                                                    {task.task_assignments[0].employee.full_name}
-                                                                                </span>
-                                                                            )}
-                                                                        </div>
-                                                                        <div className="flex items-center gap-2">
-                                                                            {task.due_date && (
-                                                                                <Badge variant="outline" className="text-xs font-normal">
-                                                                                    {new Date(task.due_date).toLocaleDateString()}
+                                                                <div className="space-y-2">
+                                                                    {processTasks.map((task: any) => (
+                                                                        <div 
+                                                                            key={task.id}
+                                                                            className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors cursor-pointer group"
+                                                                            onClick={() => setSelectedTask(task)}
+                                                                        >
+                                                                            <div className="flex items-center gap-3 flex-1 min-w-0">
+                                                                                {task.status === 'completed' ? (
+                                                                                    <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0" />
+                                                                                ) : task.status === 'in_progress' ? (
+                                                                                    <Circle className="h-5 w-5 text-blue-600 fill-current flex-shrink-0" />
+                                                                                ) : (
+                                                                                    <Circle className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+                                                                                )}
+                                                                                <div className="flex-1 min-w-0">
+                                                                                    <p className={`text-sm font-medium ${task.status === 'completed' ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
+                                                                                        {task.task_name}
+                                                                                    </p>
+                                                                                    {task.task_assignments?.[0]?.employee && (
+                                                                                        <div className="flex items-center gap-1 mt-1">
+                                                                                            <User className="h-3 w-3 text-muted-foreground" />
+                                                                                            <span className="text-xs text-muted-foreground">
+                                                                                                {task.task_assignments[0].employee.full_name}
+                                                                                            </span>
+                                                                                        </div>
+                                                                                    )}
+                                                                                </div>
+                                                                            </div>
+                                                                            <div className="flex items-center gap-2 flex-shrink-0">
+                                                                                {task.due_date && (
+                                                                                    <Badge variant="outline" className="text-xs">
+                                                                                        <Calendar className="h-3 w-3 mr-1" />
+                                                                                        {new Date(task.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                                                                    </Badge>
+                                                                                )}
+                                                                                <Badge variant="outline" className="text-xs capitalize">
+                                                                                    {task.status.replace("_", " ")}
                                                                                 </Badge>
-                                                                            )}
-                                                                            <Badge variant={statusColors[task.status] as any || 'outline'}>
-                                                                                {task.status.replace("_", " ")}
-                                                                            </Badge>
+                                                                            </div>
                                                                         </div>
-                                                                    </div>
-                                                                ))
+                                                                    ))}
+                                                                </div>
                                                             ) : (
-                                                                <p className="text-xs text-muted-foreground italic text-center py-2">No tasks in this process</p>
+                                                                <div className="text-center py-8">
+                                                                    <Circle className="h-8 w-8 mx-auto mb-2 text-muted-foreground opacity-50" />
+                                                                    <p className="text-sm text-muted-foreground">No tasks in this stage yet</p>
+                                                                </div>
                                                             )}
-                                                        </div>
-                                                    </div>
+                                                        </CardContent>
+                                                    </Card>
                                                 );
                                             })}
                                     </div>
-                                </div>
-                                <Separator />
-                            </>
+                                </CardContent>
+                            </Card>
                         )}
 
-
-                        {/* Timeline */}
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <div className="flex items-center gap-2 mb-2">
-                                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                                    <p className="text-sm font-medium">Start Date</p>
-                                </div>
-                                <p className="text-sm">{formatDate(displayJob.start_date)}</p>
-                            </div>
-                            <div>
-                                <div className="flex items-center gap-2 mb-2">
-                                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                                    <p className="text-sm font-medium">End Date</p>
-                                </div>
-                                <p className="text-sm">{formatDate(displayJob.end_date)}</p>
-                            </div>
-                        </div>
-
-                        <Separator />
-
-                        {/* Created By */}
-                        {displayJob.created_by_admin && (
-                            <>
-                                <div>
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <User className="h-4 w-4 text-muted-foreground" />
-                                        <p className="text-sm font-medium">Created By</p>
+                        {/* Project Metadata - Smaller Card */}
+                        <Card className="bg-muted/50">
+                            <CardContent className="pt-6">
+                                <div className="grid grid-cols-2 gap-6">
+                                    <div>
+                                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Created</p>
+                                        <p className="text-sm font-medium text-foreground">
+                                            {formatDateTime(displayJob.created_at)}
+                                        </p>
                                     </div>
-                                    <p className="text-sm">{displayJob.created_by_admin.full_name}</p>
+                                    {displayJob.updated_at && (
+                                        <div>
+                                            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Last Updated</p>
+                                            <p className="text-sm font-medium text-foreground">
+                                                {formatDateTime(displayJob.updated_at)}
+                                            </p>
+                                        </div>
+                                    )}
                                 </div>
-                                <Separator />
-                            </>
-                        )}
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <p className="text-sm font-medium text-muted-foreground mb-1">Created</p>
-                                <p className="text-xs text-muted-foreground">
-                                    {formatDateTime(displayJob.created_at)}
-                                </p>
-                            </div>
-                            {displayJob.updated_at && (
-                                <div>
-                                    <p className="text-sm font-medium text-muted-foreground mb-1">Last Updated</p>
-                                    <p className="text-xs text-muted-foreground">
-                                        {formatDateTime(displayJob.updated_at)}
-                                    </p>
-                                </div>
-                            )}
-                        </div>
+                            </CardContent>
+                        </Card>
                     </div>
                 )}
             </DialogContent>
