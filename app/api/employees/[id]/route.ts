@@ -7,6 +7,10 @@ const updateEmployeeSchema = z.object({
     full_name: z.string().min(2, 'Name must be at least 2 characters').optional(),
     phone: z.string().optional(),
     department: z.string().min(1, 'Department is required').optional(),
+    hourly_rate: z.union([z.string(), z.number()]).transform((val) => {
+        const num = typeof val === 'string' ? parseFloat(val) : val;
+        return isNaN(num) ? null : num;
+    }).pipe(z.number().min(0, 'Hourly rate must be positive').nullable()).optional(),
     is_active: z.boolean().optional(),
 })
 

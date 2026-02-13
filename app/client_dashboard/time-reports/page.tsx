@@ -1,7 +1,5 @@
 "use client";
 
-import { ClientSidebar } from "@/components/layout/ClientSidebar";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -78,29 +76,25 @@ export default function ClientTimeReportsPage() {
     };
 
     return (
-        <div className="flex h-screen">
-            <ClientSidebar />
-
-            <div className="flex-1 overflow-auto">
-                {/* Header */}
-                <header className="border-b bg-card sticky top-0 z-10">
-                    <div className="flex items-center justify-between px-6 py-4">
-                        <div>
-                            <h1 className="text-2xl font-bold">Time Reports</h1>
-                            <p className="text-sm text-muted-foreground">View time spent by process</p>
-                        </div>
-                        <div className="flex items-center gap-4">
-                            <Badge variant="outline" className="text-lg px-4 py-2">
-                                <Clock className="mr-2 h-4 w-4" />
-                                Total: {getTotalHours()}
-                            </Badge>
-                            <ThemeToggle />
-                        </div>
+        <div className="flex flex-col h-screen">
+            {/* Header */}
+            <header className="border-b bg-card sticky top-0 z-10">
+                <div className="flex items-center justify-between px-6 py-4">
+                    <div>
+                        <h1 className="text-2xl font-bold">Time Reports</h1>
+                        <p className="text-sm text-muted-foreground">View time spent by process</p>
                     </div>
-                </header>
+                    <div className="flex items-center gap-4">
+                        <Badge variant="outline" className="text-lg px-4 py-2">
+                            <Clock className="mr-2 h-4 w-4" />
+                            Total: {getTotalHours()}
+                        </Badge>
+                    </div>
+                </div>
+            </header>
 
-                {/* Main Content */}
-                <main className="p-6 space-y-6">
+            {/* Main Content */}
+            <main className="flex-1 overflow-auto p-6 space-y-6">
                     {/* Filters */}
                     <Card>
                         <CardHeader>
@@ -182,8 +176,7 @@ export default function ClientTimeReportsPage() {
                             )}
                         </CardContent>
                     </Card>
-                </main>
-            </div>
+            </main>
         </div>
     );
 }

@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
 import {
     Select,
     SelectContent,
@@ -17,6 +19,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { CommentSection } from "@/components/comments/CommentSection";
 import { AttachmentSection } from "@/components/attachments/AttachmentSection";
+import { Loader2 } from "lucide-react";
 
 interface Job {
     id: string;
@@ -32,6 +35,25 @@ interface Job {
     size?: string;
     quantity?: number;
     priority?: string;
+}
+
+interface Process {
+    id: string;
+    name: string;
+    description?: string;
+    sequence_number: number;
+    is_active: boolean;
+}
+
+interface JobProcess {
+    id: string;
+    process_lookup_id: string;
+    status: string;
+    process?: {
+        id: string;
+        name: string;
+        sequence_number: number;
+    };
 }
 
 interface AddEditJobDialogProps {
@@ -51,31 +73,67 @@ export function AddEditJobDialog({
     const isEdit = !!job;
 
     const [clients, setClients] = useState<any[]>([]);
-    const [processes, setProcesses] = useState<any[]>([]);
+    const [processes, setProcesses] = useState<Process[]>([]);
     const [selectedProcesses, setSelectedProcesses] = useState<string[]>([]);
+    const [existingJobProcesses, setExistingJobProcesses] = useState<JobProcess[]>([]);
     const [loading, setLoading] = useState(false);
+    const [loadingProcesses, setLoadingProcesses] = useState(false);
     const [error, setError] = useState("");
 
     const [formData, setFormData] = useState({
-        job_name: job?.job_name || "",
-        description: job?.description || "",
-        client_id: job?.client_id || "",
-        start_date: job?.start_date || "",
-        end_date: job?.end_date || "",
-        status: job?.status || "active",
-        brand: job?.brand || "",
-        medium: job?.medium || "",
-        size: job?.size || "",
-        quantity: job?.quantity || "",
-        priority: job?.priority || "medium",
+        job_name: "",
+        description: "",
+        client_id: "",
+        start_date: "",
+        end_date: "",
+        status: "active",
+        brand: "",
+        medium: "",
+        size: "",
+        quantity: "" as string | number,
+        priority: "medium",
     });
 
+    // Reset form when dialog opens
     useEffect(() => {
         if (open) {
+            if (job) {
+                setFormData({
+                    job_name: job.job_name || "",
+                    description: job.description || "",
+                    client_id: job.client_id || "",
+                    start_date: job.start_date || "",
+                    end_date: job.end_date || "",
+                    status: job.status || "active",
+                    brand: job.brand || "",
+                    medium: job.medium || "",
+                    size: job.size || "",
+                    quantity: job.quantity || "",
+                    priority: job.priority || "medium",
+                });
+            } else {
+                setFormData({
+                    job_name: "",
+                    description: "",
+                    client_id: "",
+                    start_date: "",
+                    end_date: "",
+                    status: "active",
+                    brand: "",
+                    medium: "",
+                    size: "",
+                    quantity: "",
+                    priority: "medium",
+                });
+                setSelectedProcesses([]);
+            }
             fetchClients();
             fetchProcesses();
+            if (job?.id) {
+                fetchJobProcesses(job.id);
+            }
         }
-    }, [open]);
+    }, [open, job]);
 
     const fetchClients = async () => {
         try {
@@ -101,12 +159,37 @@ export function AddEditJobDialog({
         }
     };
 
-    const handleProcessToggle = (processId: string) => {
-        if (selectedProcesses.includes(processId)) {
-            setSelectedProcesses(selectedProcesses.filter(id => id !== processId));
-        } else {
-            setSelectedProcesses([...selectedProcesses, processId]);
+    const fetchJobProcesses = async (jobId: string) => {
+        setLoadingProcesses(true);
+        try {
+            const response = await fetch(`/api/job-processes?job_id=${jobId}`);
+            const data = await response.json();
+            console.log('Fetched job processes:', data);
+            if (data.success) {
+                setExistingJobProcesses(data.data || []);
+                // Set selected processes from existing job processes
+                // Handle both column names: process_lookup_id or process_id
+                const processIds = (data.data || []).map((jp: JobProcess) => 
+                    jp.process_lookup_id || (jp as any).process_id
+                ).filter(Boolean);
+                console.log('Setting selected processes:', processIds);
+                setSelectedProcesses(processIds);
+            }
+        } catch (error) {
+            console.error('Error fetching job processes:', error);
+        } finally {
+            setLoadingProcesses(false);
         }
+    };
+
+    const handleProcessToggle = (processId: string) => {
+        setSelectedProcesses(prev => {
+            if (prev.includes(processId)) {
+                return prev.filter(id => id !== processId);
+            } else {
+                return [...prev, processId];
+            }
+        });
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -118,16 +201,35 @@ export function AddEditJobDialog({
             const url = isEdit ? `/api/jobs/${job.id}` : "/api/jobs";
             const method = isEdit ? "PUT" : "POST";
 
+            const payload = {
+                ...formData,
+                // Convert empty strings to null for optional fields
+                start_date: formData.start_date || null,
+                end_date: formData.end_date || null,
+                brand: formData.brand || null,
+                medium: formData.medium || null,
+                size: formData.size || null,
+                quantity: formData.quantity === "" ? null : formData.quantity,
+                process_ids: selectedProcesses, // Send selected processes
+            };
+            
+            console.log('=== Submitting Job ===');
+            console.log('Is Edit:', isEdit);
+            console.log('Job ID:', job?.id);
+            console.log('URL:', url);
+            console.log('Method:', method);
+            console.log('Selected processes count:', selectedProcesses.length);
+            console.log('Selected process IDs:', selectedProcesses);
+            console.log('Full payload:', JSON.stringify(payload, null, 2));
+
             const response = await fetch(url, {
                 method,
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    ...formData,
-                    process_ids: selectedProcesses, // Send selected processes
-                }),
+                body: JSON.stringify(payload),
             });
 
             const data = await response.json();
+            console.log('API response:', data);
 
             if (!data.success) {
                 throw new Error(data.error || "Failed to save job");
@@ -160,8 +262,17 @@ export function AddEditJobDialog({
             quantity: "",
             priority: "medium",
         });
+        setSelectedProcesses([]);
+        setExistingJobProcesses([]);
         setError("");
         onClose();
+    };
+
+    // Check if a process has assignments (can't be removed if it does)
+    const processHasAssignments = (processId: string): boolean => {
+        const jobProcess = existingJobProcesses.find(jp => jp.process_lookup_id === processId);
+        // For now, we'll allow removal. In production, you'd check if there are assignments
+        return false;
     };
 
     return (
@@ -170,7 +281,7 @@ export function AddEditJobDialog({
                 <DialogHeader>
                     <DialogTitle>{isEdit ? "Edit Job" : "Create New Job"}</DialogTitle>
                     <DialogDescription>
-                        {isEdit ? "Update job information" : "Fill in the details to create a new job"}
+                        {isEdit ? "Update job information and manage processes" : "Fill in the details to create a new job"}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -220,7 +331,7 @@ export function AddEditJobDialog({
                             <Select
                                 value={formData.client_id}
                                 onValueChange={(value) => setFormData({ ...formData, client_id: value })}
-                                disabled={loading}
+                                disabled={loading || isEdit}
                             >
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select client" />
@@ -233,6 +344,9 @@ export function AddEditJobDialog({
                                     ))}
                                 </SelectContent>
                             </Select>
+                            {isEdit && (
+                                <p className="text-xs text-muted-foreground">Client cannot be changed after job creation</p>
+                            )}
                         </div>
 
                         <div className="space-y-2">
@@ -306,11 +420,8 @@ export function AddEditJobDialog({
                                 value={formData.size}
                                 onChange={(e) => setFormData({ ...formData, size: e.target.value })}
                                 disabled={loading}
-                                placeholder="e.g., A4, 1080x1920, 1920x1080"
+                                placeholder="e.g., A4, 1080x1920"
                             />
-                            <p className="text-xs text-muted-foreground">
-                                Dimensions or size specification for deliverables (e.g., poster size, screen resolution, print dimensions)
-                            </p>
                         </div>
 
                         <div className="space-y-2">
@@ -324,9 +435,6 @@ export function AddEditJobDialog({
                                 placeholder="e.g., 1000"
                                 min="1"
                             />
-                            <p className="text-xs text-muted-foreground">
-                                Number of units or pieces to be produced (e.g., 1000 flyers, 50 posters, 1 video)
-                            </p>
                         </div>
 
                         <div className="space-y-2">
@@ -347,50 +455,81 @@ export function AddEditJobDialog({
                             </Select>
                         </div>
 
-                        {/* Process Selection - Only for new jobs */}
-                        {!isEdit && (
-                            <div className="col-span-2 space-y-2">
-                                <Label>Select Processes for this Job *</Label>
-                                <p className="text-sm text-muted-foreground">
-                                    Choose which processes will be part of this job. Tasks can only be created for selected processes.
-                                </p>
-                                <div className="border rounded-md p-4 max-h-[300px] overflow-y-auto space-y-3">
-                                    {processes.map((process) => (
-                                        <div key={process.id} className="flex items-start space-x-2">
-                                            <input
-                                                type="checkbox"
-                                                id={`process-${process.id}`}
-                                                checked={selectedProcesses.includes(process.id)}
-                                                onChange={() => handleProcessToggle(process.id)}
-                                                className="mt-1"
-                                            />
-                                            <label
-                                                htmlFor={`process-${process.id}`}
-                                                className="text-sm cursor-pointer flex-1"
-                                            >
-                                                <span className="font-medium">{process.sequence_number}. {process.name}</span>
-                                                {process.description && (
-                                                    <p className="text-muted-foreground text-xs mt-0.5">{process.description}</p>
-                                                )}
-                                            </label>
-                                        </div>
-                                    ))}
+                        {/* Process Selection - Show for both create and edit */}
+                        <div className="col-span-2 space-y-2">
+                            <Label>
+                                {isEdit ? "Job Processes" : "Select Processes for this Job *"}
+                            </Label>
+                            <p className="text-sm text-muted-foreground">
+                                {isEdit 
+                                    ? "Manage which processes are part of this job. You can add new processes or remove unused ones."
+                                    : "Choose which processes will be part of this job."}
+                            </p>
+                            
+                            {loadingProcesses ? (
+                                <div className="flex items-center justify-center py-8 border rounded-md">
+                                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                                 </div>
-                                {selectedProcesses.length > 0 && (
-                                    <p className="text-sm text-green-600">
-                                        {selectedProcesses.length} process{selectedProcesses.length > 1 ? 'es' : ''} selected
-                                    </p>
-                                )}
-                            </div>
-                        )}
+                            ) : (
+                                <div className="border rounded-md p-4 max-h-[300px] overflow-y-auto space-y-3">
+                                    {processes.map((process) => {
+                                        const isSelected = selectedProcesses.includes(process.id);
+                                        const existingJP = existingJobProcesses.find(jp => jp.process_lookup_id === process.id);
+                                        
+                                        return (
+                                            <div key={process.id} className="flex items-start space-x-3">
+                                                <Checkbox
+                                                    id={`process-${process.id}`}
+                                                    checked={isSelected}
+                                                    onCheckedChange={() => handleProcessToggle(process.id)}
+                                                    className="mt-1"
+                                                />
+                                                <label
+                                                    htmlFor={`process-${process.id}`}
+                                                    className="text-sm cursor-pointer flex-1"
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="font-medium">{process.sequence_number}. {process.name}</span>
+                                                        {isEdit && existingJP && (
+                                                            <Badge variant="outline" className="text-xs">
+                                                                {existingJP.status}
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                    {process.description && (
+                                                        <p className="text-muted-foreground text-xs mt-0.5">{process.description}</p>
+                                                    )}
+                                                </label>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                            
+                            {selectedProcesses.length > 0 && (
+                                <p className="text-sm text-green-600">
+                                    {selectedProcesses.length} process{selectedProcesses.length > 1 ? 'es' : ''} selected
+                                </p>
+                            )}
+                            {!isEdit && selectedProcesses.length === 0 && (
+                                <p className="text-sm text-amber-500">
+                                    Please select at least one process
+                                </p>
+                            )}
+                        </div>
                     </div>
 
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={handleClose} disabled={loading}>
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={loading}>
-                            {loading ? "Saving..." : isEdit ? "Update" : "Create"}
+                        <Button type="submit" disabled={loading || (!isEdit && selectedProcesses.length === 0)}>
+                            {loading ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    Saving...
+                                </>
+                            ) : isEdit ? "Update" : "Create"}
                         </Button>
                     </DialogFooter>
                 </form>

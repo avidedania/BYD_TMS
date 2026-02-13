@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { CommentForm } from "./CommentForm";
 import { CommentItem } from "./CommentItem";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, MessageSquare } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useCommentsRealtime } from "@/hooks/use-realtime-subscription";
 
 interface Comment {
     id: string;
@@ -24,18 +25,20 @@ interface CommentSectionProps {
 }
 
 export function CommentSection({ taskId, jobId, jobProcessId }: CommentSectionProps) {
+    const { user } = useAuth();
     const [comments, setComments] = useState<Comment[]>([]);
     const [loading, setLoading] = useState(true);
-    const [currentUserId, setCurrentUserId] = useState<string>("");
 
-    const fetchComments = async () => {
+    const fetchComments = useCallback(async () => {
         try {
             const params = new URLSearchParams();
             if (taskId) params.append("task_id", taskId);
             if (jobId) params.append("job_id", jobId);
             if (jobProcessId) params.append("job_process_id", jobProcessId);
 
-            const response = await fetch(`/api/comments?${params.toString()}`);
+            const response = await fetch(`/api/comments?${params.toString()}`, {
+                credentials: 'include',
+            });
             const data = await response.json();
 
             if (data.success) {
@@ -46,20 +49,23 @@ export function CommentSection({ taskId, jobId, jobProcessId }: CommentSectionPr
         } finally {
             setLoading(false);
         }
-    };
-
-    const getCurrentUser = async () => {
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-            setCurrentUserId(user.id);
-        }
-    };
+    }, [taskId, jobId, jobProcessId]);
 
     useEffect(() => {
-        getCurrentUser();
+        setLoading(true);
         fetchComments();
-    }, [taskId, jobId, jobProcessId]);
+    }, [fetchComments]);
+
+    // Real-time subscription for comments
+    const handleCommentsUpdate = useCallback(() => {
+        console.log('Realtime comment update - refreshing comments for', { jobProcessId, taskId, jobId });
+        fetchComments();
+    }, [fetchComments, jobProcessId, taskId, jobId]);
+
+    // Subscribe to real-time updates
+    // Always call the hook (React rules), but enable only when jobProcessId is provided
+    // This ensures cross-dashboard real-time updates work for process comments
+    useCommentsRealtime(handleCommentsUpdate, jobProcessId, !!jobProcessId);
 
     return (
         <Card>
@@ -92,12 +98,12 @@ export function CommentSection({ taskId, jobId, jobProcessId }: CommentSectionPr
                         <p>No comments yet. Be the first to comment!</p>
                     </div>
                 ) : (
-                    <div className="space-y-3">
+                    <div className="space-y-4">
                         {comments.map((comment) => (
                             <CommentItem
                                 key={comment.id}
                                 comment={comment}
-                                currentUserId={currentUserId}
+                                currentUserId={user?.id || ""}
                                 onEdit={fetchComments}
                                 onDelete={fetchComments}
                             />

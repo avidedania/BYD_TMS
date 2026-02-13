@@ -8,6 +8,10 @@ const createEmployeeSchema = z.object({
     full_name: z.string().min(2, 'Name must be at least 2 characters'),
     phone: z.string().optional(),
     department: z.string().min(1, 'Department is required'),
+    hourly_rate: z.union([z.string(), z.number()]).transform((val) => {
+        const num = typeof val === 'string' ? parseFloat(val) : val;
+        return isNaN(num) ? null : num;
+    }).pipe(z.number().min(0, 'Hourly rate must be positive').nullable()),
     is_active: z.boolean().default(true),
 })
 
@@ -121,6 +125,7 @@ export async function POST(request: Request) {
                 full_name: validatedData.full_name,
                 phone: validatedData.phone || null,
                 department: validatedData.department,
+                hourly_rate: validatedData.hourly_rate || null,
                 is_active: validatedData.is_active,
             })
             .select()

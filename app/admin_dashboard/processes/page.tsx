@@ -24,7 +24,7 @@ interface Process {
     id: string;
     name: string;
     description?: string;
-    sequence_order: number;
+    sequence_number: number;
     is_active: boolean;
 }
 
@@ -181,7 +181,7 @@ export default function ProcessesPage() {
                                 <TableBody>
                                     {processes.map((process) => (
                                         <TableRow key={process.id}>
-                                            <TableCell className="font-medium">{process.sequence_order}</TableCell>
+                                            <TableCell className="font-medium">{process.sequence_number}</TableCell>
                                             <TableCell className="font-medium">{process.name}</TableCell>
                                             <TableCell className="text-muted-foreground max-w-[300px] truncate" title={process.description}>
                                                 {process.description || "-"}

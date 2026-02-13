@@ -1,6 +1,5 @@
-import { ClientSidebar } from "@/components/layout/ClientSidebar";
+import { ClientNavbar } from "@/components/layout/ClientNavbar";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { DashboardHeader } from "@/components/layout/DashboardHeader";
 
 export default function ClientDashboardLayout({
     children,
@@ -9,13 +8,11 @@ export default function ClientDashboardLayout({
 }) {
     return (
         <ProtectedRoute requiredRole="client">
-            <div className="flex min-h-screen">
-                <ClientSidebar />
-                <div className="flex-1 lg:ml-64 flex flex-col">
-                    <main className="flex-1 p-6">
-                        {children}
-                    </main>
-                </div>
+            <div className="flex flex-col min-h-screen">
+                <ClientNavbar />
+                <main className="flex-1">
+                    {children}
+                </main>
             </div>
         </ProtectedRoute>
     );

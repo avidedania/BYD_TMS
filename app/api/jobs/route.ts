@@ -6,15 +6,15 @@ const createJobSchema = z.object({
     job_name: z.string().min(1, 'Job name is required'),
     description: z.string().optional(),
     client_id: z.string().uuid('Invalid client ID'),
-    start_date: z.string().optional(),
-    end_date: z.string().optional(),
+    start_date: z.string().optional().nullable(),
+    end_date: z.string().optional().nullable(),
     status: z.enum(['active', 'on_hold', 'completed', 'cancelled']).default('active'),
-    brand: z.string().max(100).optional(),
-    medium: z.string().max(50).optional(),
-    size: z.string().max(50).optional(),
-    quantity: z.number().int().positive().optional(),
+    brand: z.string().max(100).optional().nullable(),
+    medium: z.string().max(50).optional().nullable(),
+    size: z.string().max(50).optional().nullable(),
+    quantity: z.union([z.number().int().positive(), z.literal(""), z.null()]).optional().transform(val => val === "" || val === null ? undefined : val),
     priority: z.enum(['low', 'medium', 'high']).default('medium'),
-    process_ids: z.array(z.string().uuid()).optional(), // Selected processes for this job
+    process_ids: z.array(z.string().uuid()).optional(),
 })
 
 // GET /api/jobs
@@ -37,7 +37,6 @@ export async function GET(request: Request) {
             }
         )
 
-        // Pagination support
         const page = parseInt(searchParams.get('page') || '1')
         const limit = parseInt(searchParams.get('limit') || '20')
         const offset = (page - 1) * limit
@@ -45,9 +44,9 @@ export async function GET(request: Request) {
         let query = supabase
             .from('jobs')
             .select(`
-        *,
-        client:clients(id, full_name, company_name)
-      `, { count: 'exact' })
+                *,
+                client:clients(id, full_name, company_name)
+            `, { count: 'exact' })
             .order('created_at', { ascending: false })
             .range(offset, offset + limit - 1)
 
@@ -88,10 +87,53 @@ export async function GET(request: Request) {
     }
 }
 
+// Helper function to insert job processes with column name detection
+async function insertJobProcesses(supabase: any, jobId: string, processIds: string[]) {
+    // Try with process_lookup_id first (used in migrations)
+    const jobProcessesLookup = processIds.map((processId: string) => ({
+        job_id: jobId,
+        process_lookup_id: processId,
+        status: 'pending'
+    }))
+
+    console.log('Attempting insert with process_lookup_id...')
+    let { data, error } = await supabase
+        .from('job_processes')
+        .insert(jobProcessesLookup)
+        .select()
+
+    if (error) {
+        console.log('process_lookup_id failed:', error.message)
+        
+        // If that fails, try with process_id (used in schema.sql)
+        if (error.message.includes('process_lookup_id') || error.code === '42703') {
+            console.log('Attempting insert with process_id...')
+            const jobProcessesId = processIds.map((processId: string) => ({
+                job_id: jobId,
+                process_id: processId,
+                status: 'pending'
+            }))
+
+            const result = await supabase
+                .from('job_processes')
+                .insert(jobProcessesId)
+                .select()
+            
+            data = result.data
+            error = result.error
+        }
+    }
+
+    return { data, error }
+}
+
 // POST /api/jobs
 export async function POST(request: Request) {
     try {
         const body = await request.json()
+        console.log('=== POST /api/jobs ===')
+        console.log('Received body:', JSON.stringify(body, null, 2))
+        
         const validatedData = createJobSchema.parse(body)
 
         const supabase = createClient(
@@ -106,36 +148,34 @@ export async function POST(request: Request) {
         )
 
         const { process_ids, ...jobData } = validatedData
+        
+        console.log('Process IDs to link:', process_ids)
 
-        // Generate job number before inserting
-        let jobNumber: string
-        const { data: jobNumberResult, error: jobNumberError } = await supabase
-            .rpc('generate_job_number')
-
-        if (jobNumberError) {
-            // Fallback: generate manually if RPC fails
-            console.warn('RPC generate_job_number failed, using fallback:', jobNumberError)
-            const currentYear = new Date().getFullYear()
-            const { data: existingJobs } = await supabase
-                .from('jobs')
-                .select('job_number')
-                .like('job_number', `JOB-${currentYear}-%`)
-                .order('job_number', { ascending: false })
-                .limit(1)
-
-            let nextSeq = 1
-            if (existingJobs && existingJobs.length > 0 && existingJobs[0].job_number) {
-                const lastNumber = existingJobs[0].job_number.match(/-(\d+)$/)
-                if (lastNumber) {
-                    nextSeq = parseInt(lastNumber[1]) + 1
-                }
+        // Generate job number
+        const currentYear = new Date().getFullYear()
+        
+        const { data: existingJobs, error: countError } = await supabase
+            .from('jobs')
+            .select('job_number')
+            .like('job_number', `JOB-${currentYear}-%`)
+        
+        let nextSeq = 1
+        if (!countError && existingJobs && existingJobs.length > 0) {
+            const sequences = existingJobs
+                .map(j => {
+                    const match = j.job_number?.match(/-(\d+)$/)
+                    return match ? parseInt(match[1]) : 0
+                })
+                .filter(n => !isNaN(n))
+            
+            if (sequences.length > 0) {
+                nextSeq = Math.max(...sequences) + 1
             }
-            jobNumber = `JOB-${currentYear}-${nextSeq.toString().padStart(3, '0')}`
-        } else {
-            jobNumber = jobNumberResult
         }
+        
+        const jobNumber = `JOB-${currentYear}-${nextSeq.toString().padStart(3, '0')}`
 
-        // Insert job with generated job number
+        // Insert job
         const { data: job, error } = await supabase
             .from('jobs')
             .insert({
@@ -143,26 +183,39 @@ export async function POST(request: Request) {
                 job_number: jobNumber
             })
             .select(`
-        *,
-        client:clients(id, full_name, company_name)
-      `)
+                *,
+                client:clients(id, full_name, company_name)
+            `)
             .single()
 
-        if (error) throw error
+        if (error) {
+            console.error('Error creating job:', error)
+            throw error
+        }
+
+        console.log('Job created successfully:', job.id)
 
         // Create job_processes entries for selected processes
-        if (validatedData.process_ids && validatedData.process_ids.length > 0) {
-            const jobProcesses = validatedData.process_ids.map((processId: string) => ({
-                job_id: job.id,
-                process_lookup_id: processId,
-                status: 'pending'
-            }))
+        if (process_ids && process_ids.length > 0) {
+            console.log('Linking', process_ids.length, 'processes to job', job.id)
+            
+            const { data: insertedProcesses, error: processError } = await insertJobProcesses(
+                supabase, 
+                job.id, 
+                process_ids
+            )
 
-            const { error: processError } = await supabase
-                .from('job_processes')
-                .insert(jobProcesses)
-
-            if (processError) throw processError
+            if (processError) {
+                console.error('Error linking processes:', processError)
+                // Return the error in response so we can see it
+                return NextResponse.json({
+                    success: true,
+                    data: job,
+                    warning: `Job created but processes could not be linked: ${processError.message}`
+                }, { status: 201 })
+            } else {
+                console.log('Successfully linked processes:', insertedProcesses?.length || 0)
+            }
         }
 
         return NextResponse.json({
@@ -170,7 +223,7 @@ export async function POST(request: Request) {
             data: job,
         }, { status: 201 })
     } catch (error: any) {
-        console.error('Error creating job:', error)
+        console.error('Error in POST /api/jobs:', error)
 
         if (error instanceof z.ZodError) {
             return NextResponse.json(

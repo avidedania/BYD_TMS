@@ -11,13 +11,13 @@ async function detectUserTypeServer(userId: string, supabase: any) {
         .single()
     if (admin) return 'admin'
 
-    // Check employees
+    // Check employees (now contributors)
     const { data: employee } = await supabase
         .from('employees')
         .select('id')
         .eq('id', userId)
         .single()
-    if (employee) return 'employee'
+    if (employee) return 'contributor'
 
     // Check clients
     const { data: client } = await supabase
@@ -63,7 +63,7 @@ export async function middleware(request: NextRequest) {
     // Protected routes
     const isProtectedRoute =
         request.nextUrl.pathname.startsWith('/admin_dashboard') ||
-        request.nextUrl.pathname.startsWith('/employee_dashboard') ||
+        request.nextUrl.pathname.startsWith('/contributor_dashboard') ||
         request.nextUrl.pathname.startsWith('/client_dashboard')
 
     // Redirect to login if accessing protected route without session
@@ -78,7 +78,7 @@ export async function middleware(request: NextRequest) {
     if (request.nextUrl.pathname === '/login' && session) {
         const userType = await detectUserTypeServer(session.user.id, supabase)
         if (userType === 'admin') return NextResponse.redirect(new URL('/admin_dashboard', request.url))
-        if (userType === 'employee') return NextResponse.redirect(new URL('/employee_dashboard', request.url))
+        if (userType === 'contributor') return NextResponse.redirect(new URL('/contributor_dashboard', request.url))
         if (userType === 'client') return NextResponse.redirect(new URL('/client_dashboard', request.url))
     }
 

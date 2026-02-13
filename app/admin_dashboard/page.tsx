@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, Briefcase, CheckSquare, Clock, BookOpen, ArrowRight, Calendar, User, FileText, TrendingUp } from "lucide-react";
 import { ActivityLogItem } from "@/components/activity/ActivityLogItem";
@@ -11,46 +11,42 @@ import { WorkflowGuide } from "@/components/shared/WorkflowGuide";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DashboardHeader } from "@/components/layout/DashboardHeader";
-import { TaskDetailsDialog } from "@/components/tasks/TaskDetailsDialog";
+import { ProcessDetailsDialog } from "@/components/processes/ProcessDetailsDialog";
+import { useJobProcessesRealtime, useAssignmentsRealtime } from "@/hooks/use-realtime-subscription";
 
-interface PendingTask {
-    id: string;
-    task_name: string;
-    due_date?: string;
-    priority?: string;
-    job: {
-        job_name: string;
-        client: {
-            company_name: string;
-        };
-    };
-    task_assignments?: Array<{
-        employee: {
-            full_name: string;
-        };
-    }>;
-}
+
 
 export default function AdminDashboardPage() {
     const [recentLogs, setRecentLogs] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [showWorkflowGuide, setShowWorkflowGuide] = useState(false);
-    const [pendingTasks, setPendingTasks] = useState<PendingTask[]>([]);
-    const [loadingPendingTasks, setLoadingPendingTasks] = useState(true);
-    const [selectedTask, setSelectedTask] = useState<any>(null);
-    const [isTaskDetailsOpen, setIsTaskDetailsOpen] = useState(false);
+    const [activeProcesses, setActiveProcesses] = useState<any[]>([]);
+    const [loadingProcesses, setLoadingProcesses] = useState(true);
+    const [selectedProcess, setSelectedProcess] = useState<any>(null);
+    const [isProcessDetailsOpen, setIsProcessDetailsOpen] = useState(false);
     const [stats, setStats] = useState({
         employees: 0,
         clients: 0,
         activeJobs: 0,
-        pendingTasks: 0,
+        pendingProcesses: 0,
     });
 
     useEffect(() => {
         // Load all data in parallel for better performance
-        Promise.all([fetchRecentActivity(), fetchStats(), fetchPendingTasks()]);
+        Promise.all([fetchRecentActivity(), fetchStats(), fetchActiveProcesses()]);
     }, []);
+
+    // Real-time data refresh function
+    const refreshData = useCallback(() => {
+        console.log('Realtime update - refreshing admin dashboard');
+        fetchStats();
+        fetchActiveProcesses();
+        fetchRecentActivity();
+    }, []);
+
+    // Subscribe to real-time updates
+    useJobProcessesRealtime(refreshData, true);
+    useAssignmentsRealtime(refreshData, true);
 
     const fetchStats = async () => {
         try {
@@ -67,18 +63,25 @@ export default function AdminDashboardPage() {
         }
     };
 
-    const fetchPendingTasks = async () => {
-        setLoadingPendingTasks(true);
+    const fetchActiveProcesses = async () => {
+        setLoadingProcesses(true);
         try {
-            const response = await fetch('/api/tasks?status=pending&limit=10');
+            // Fetch recent processes
+            const response = await fetch('/api/job-processes?limit=10');
             const data = await response.json();
             if (data.success) {
-                setPendingTasks(data.data || []);
+                // Filter for active/pending ones if API returns all
+                // The API /api/job-processes returns everything by default or filtered by query params.
+                // Let's filter client-side for "Active" if needed or assume API returns relevant ones.
+                // For "Pending Processes" widget, we probably want those that are not completed.
+                const processes = data.data || [];
+                const active = processes.filter((p: any) => p.status !== 'completed');
+                setActiveProcesses(active.slice(0, 5));
             }
         } catch (error) {
-            console.error('Error fetching pending tasks:', error);
+            console.error('Error fetching processes:', error);
         } finally {
-            setLoadingPendingTasks(false);
+            setLoadingProcesses(false);
         }
     };
 
@@ -98,10 +101,10 @@ export default function AdminDashboardPage() {
 
     const statsCards = [
         {
-            title: "Total Employees",
+            title: "Total Contributors",
             value: stats.employees.toString(),
             icon: Users,
-            description: "Active employees",
+            description: "Active contributors",
             href: "/admin_dashboard/employees",
             color: "text-blue-600",
         },
@@ -122,18 +125,18 @@ export default function AdminDashboardPage() {
             color: "text-purple-600",
         },
         {
-            title: "Pending Tasks",
-            value: stats.pendingTasks.toString(),
+            title: "Active Processes",
+            value: stats.pendingProcesses.toString(),
             icon: CheckSquare,
             description: "To be completed",
-            href: "/admin_dashboard/tasks?status=pending",
+            href: "/admin_dashboard/processes",
             color: "text-orange-600",
         },
     ];
 
-    const handleTaskClick = (task: PendingTask) => {
-        setSelectedTask(task);
-        setIsTaskDetailsOpen(true);
+    const handleProcessClick = (process: any) => {
+        setSelectedProcess(process);
+        setIsProcessDetailsOpen(true);
     };
 
     const formatDate = (dateString?: string) => {
@@ -142,21 +145,8 @@ export default function AdminDashboardPage() {
         return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     };
 
-    const getPriorityColor = (priority?: string) => {
-        switch (priority) {
-            case 'high': return 'destructive';
-            case 'medium': return 'default';
-            case 'low': return 'secondary';
-            default: return 'secondary';
-        }
-    };
-
     return (
         <div className="space-y-6">
-            <DashboardHeader
-                title="Admin Dashboard"
-                description="Welcome to the admin dashboard"
-            />
 
             {/* Stats Grid - Clickable Cards */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -183,116 +173,97 @@ export default function AdminDashboardPage() {
 
             {/* Main Content Grid */}
             <div className="grid gap-6 lg:grid-cols-3">
-                {/* Left Column - Pending Tasks & Recent Activity */}
+                {/* Left Column - Active Processes & Recent Activity */}
                 <div className="lg:col-span-2 space-y-6">
-                    {/* Pending Tasks Widget */}
+                    {/* Active Processes Widget */}
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between">
                             <div>
                                 <CardTitle className="flex items-center gap-2">
                                     <CheckSquare className="h-5 w-5 text-orange-600" />
-                                    Pending Tasks
+                                    Active Processes
                                 </CardTitle>
                                 <CardDescription>
-                                    {stats.pendingTasks > 0 
-                                        ? `${stats.pendingTasks} task${stats.pendingTasks !== 1 ? 's' : ''} requiring attention`
-                                        : "No pending tasks"}
+                                    {activeProcesses.length > 0
+                                        ? `Manage ongoing processes`
+                                        : "No active processes"}
                                 </CardDescription>
                             </div>
-                            {stats.pendingTasks > 0 && (
-                                <Link href="/admin_dashboard/tasks?status=pending">
-                                    <Button variant="outline" size="sm" className="gap-2">
-                                        View All
-                                        <ArrowRight className="h-4 w-4" />
-                                    </Button>
-                                </Link>
-                            )}
+                            <Link href="/admin_dashboard/processes">
+                                <Button variant="outline" size="sm" className="gap-2">
+                                    View All
+                                    <ArrowRight className="h-4 w-4" />
+                                </Button>
+                            </Link>
                         </CardHeader>
                         <CardContent>
-                            {loadingPendingTasks ? (
+                            {loadingProcesses ? (
                                 <div className="text-center py-8 text-muted-foreground">
                                     <Clock className="h-12 w-12 mx-auto mb-2 opacity-50 animate-spin" />
-                                    <p>Loading tasks...</p>
+                                    <p>Loading processes...</p>
                                 </div>
-                            ) : pendingTasks.length === 0 ? (
+                            ) : activeProcesses.length === 0 ? (
                                 <div className="text-center py-8 text-muted-foreground">
                                     <CheckSquare className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                                    <p>No pending tasks</p>
-                                    <p className="text-sm mt-2">All tasks are up to date!</p>
+                                    <p>No active processes</p>
                                 </div>
                             ) : (
                                 <div className="space-y-3">
                                     <Table>
                                         <TableHeader>
                                             <TableRow>
-                                                <TableHead>Task</TableHead>
+                                                <TableHead>Process</TableHead>
                                                 <TableHead>Job / Client</TableHead>
                                                 <TableHead>Assigned To</TableHead>
                                                 <TableHead>Due Date</TableHead>
-                                                <TableHead>Priority</TableHead>
+                                                <TableHead>Status</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {pendingTasks.slice(0, 5).map((task) => (
-                                                <TableRow 
-                                                    key={task.id}
+                                            {activeProcesses.map((process) => (
+                                                <TableRow
+                                                    key={process.id}
                                                     className="cursor-pointer hover:bg-muted/50"
-                                                    onClick={() => handleTaskClick(task)}
+                                                    onClick={() => handleProcessClick(process)}
                                                 >
                                                     <TableCell className="font-medium">
-                                                        {task.task_name}
+                                                        {process.process?.name}
                                                     </TableCell>
                                                     <TableCell>
                                                         <div className="text-sm">
-                                                            <div className="font-medium">{task.job?.job_name}</div>
+                                                            <div className="font-medium">{process.job?.job_name}</div>
                                                             <div className="text-muted-foreground text-xs">
-                                                                {task.job?.client?.company_name}
+                                                                {process.job?.client?.company_name}
                                                             </div>
                                                         </div>
                                                     </TableCell>
                                                     <TableCell>
-                                                        {task.task_assignments && task.task_assignments.length > 0 ? (
-                                                            <div className="flex flex-wrap gap-1">
-                                                                {task.task_assignments.slice(0, 2).map((assignment: any, idx: number) => (
-                                                                    <Badge key={idx} variant="outline" className="text-xs">
-                                                                        {assignment.employee?.full_name}
-                                                                    </Badge>
-                                                                ))}
-                                                                {task.task_assignments.length > 2 && (
-                                                                    <Badge variant="outline" className="text-xs">
-                                                                        +{task.task_assignments.length - 2}
-                                                                    </Badge>
-                                                                )}
-                                                            </div>
-                                                        ) : (
-                                                            <span className="text-muted-foreground text-sm">Unassigned</span>
-                                                        )}
+                                                        <div className="flex flex-wrap gap-1">
+                                                            {process.assignments?.map((assignment: any, idx: number) => (
+                                                                <Badge key={idx} variant="outline" className="text-xs">
+                                                                    {assignment.contributor?.full_name}
+                                                                </Badge>
+                                                            ))}
+                                                            {(!process.assignments || process.assignments.length === 0) && (
+                                                                <span className="text-muted-foreground text-sm">Unassigned</span>
+                                                            )}
+                                                        </div>
                                                     </TableCell>
                                                     <TableCell>
                                                         <div className="flex items-center gap-1 text-sm">
                                                             <Calendar className="h-3 w-3 text-muted-foreground" />
-                                                            {formatDate(task.due_date)}
+                                                            {formatDate(process.due_date)}
                                                         </div>
                                                     </TableCell>
                                                     <TableCell>
-                                                        <Badge variant={getPriorityColor(task.priority)}>
-                                                            {task.priority || 'medium'}
+                                                        <Badge variant={process.status === 'completed' ? 'default' : 'secondary'}>
+                                                            {process.status?.replace(/_/g, ' ') || 'Pending'}
                                                         </Badge>
                                                     </TableCell>
                                                 </TableRow>
                                             ))}
                                         </TableBody>
                                     </Table>
-                                    {pendingTasks.length > 5 && (
-                                        <div className="text-center pt-2">
-                                            <Link href="/admin_dashboard/tasks?status=pending">
-                                                <Button variant="ghost" size="sm" className="gap-2">
-                                                    View {pendingTasks.length - 5} more tasks
-                                                    <ArrowRight className="h-4 w-4" />
-                                                </Button>
-                                            </Link>
-                                        </div>
-                                    )}
                                 </div>
                             )}
                         </CardContent>
@@ -342,8 +313,8 @@ export default function AdminDashboardPage() {
                                     <CardTitle>Quick Actions</CardTitle>
                                     <CardDescription>Common tasks and shortcuts</CardDescription>
                                 </div>
-                                <Button 
-                                    variant="outline" 
+                                <Button
+                                    variant="outline"
                                     size="sm"
                                     onClick={() => setShowWorkflowGuide(true)}
                                     className="gap-2"
@@ -361,8 +332,8 @@ export default function AdminDashboardPage() {
                                 >
                                     <Users className="h-5 w-5 text-blue-600" />
                                     <div className="flex-1">
-                                        <p className="font-medium text-sm">Manage Employees</p>
-                                        <p className="text-xs text-muted-foreground">Add or edit employees</p>
+                                        <p className="font-medium text-sm">Manage Contributors</p>
+                                        <p className="text-xs text-muted-foreground">Add or edit contributors</p>
                                     </div>
                                 </Link>
                                 <Link
@@ -454,29 +425,21 @@ export default function AdminDashboardPage() {
                 </CardContent>
             </Card>
 
-            {/* Task Details Dialog */}
-            {selectedTask && (
-                <TaskDetailsDialog
-                    open={isTaskDetailsOpen}
+            {/* Process Details Dialog */}
+            {selectedProcess && (
+                <ProcessDetailsDialog
+                    open={isProcessDetailsOpen}
                     onClose={() => {
-                        setIsTaskDetailsOpen(false);
-                        setSelectedTask(null);
+                        setIsProcessDetailsOpen(false);
+                        setSelectedProcess(null);
                     }}
-                    task={selectedTask}
-                    viewMode="admin"
+                    process={selectedProcess}
                     onUpdate={() => {
-                        fetchPendingTasks();
+                        fetchActiveProcesses();
                         fetchStats();
                     }}
                 />
             )}
-
-            {/* Workflow Guide Dialog */}
-            <Dialog open={showWorkflowGuide} onOpenChange={setShowWorkflowGuide}>
-                <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
-                    <WorkflowGuide onClose={() => setShowWorkflowGuide(false)} />
-                </DialogContent>
-            </Dialog>
         </div>
     );
 }

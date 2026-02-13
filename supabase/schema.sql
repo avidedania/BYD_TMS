@@ -274,187 +274,137 @@ CREATE POLICY "Admins can delete jobs"
   );
 
 -- =====================================================
--- 6. TASKS TABLE
+-- 6. JOB PROCESSES TABLE
 -- =====================================================
-CREATE TABLE IF NOT EXISTS tasks (
+-- Replaces Tasks as the main unit of work. Links Jobs to Processes.
+CREATE TABLE IF NOT EXISTS job_processes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   job_id UUID NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
-  task_name VARCHAR(255) NOT NULL,
-  description TEXT,
+  process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
   status VARCHAR(50) DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed', 'blocked')),
+  priority VARCHAR(20) DEFAULT 'medium' CHECK (priority IN ('low', 'medium', 'high')),
+  start_date DATE,
   due_date DATE,
-  created_by UUID REFERENCES admins(id) ON DELETE SET NULL,
+  description TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(job_id, process_id)
 );
 
 -- Enable RLS
-ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE job_processes ENABLE ROW LEVEL SECURITY;
 
--- RLS Policies for tasks
-CREATE POLICY "Admins can view all tasks"
-  ON tasks FOR SELECT
+-- RLS Policies for job_processes
+CREATE POLICY "Admins can view all job processes"
+  ON job_processes FOR SELECT
+  TO authenticated
+  USING (EXISTS (SELECT 1 FROM admins WHERE id = auth.uid()));
+
+CREATE POLICY "Contributors can view assigned job processes"
+  ON job_processes FOR SELECT
   TO authenticated
   USING (
-    EXISTS (SELECT 1 FROM admins WHERE id = auth.uid())
+    EXISTS (
+      SELECT 1 FROM job_process_assignments jpa 
+      WHERE jpa.job_process_id = job_processes.id 
+      AND jpa.contributor_id = auth.uid()
+    )
+    OR EXISTS (SELECT 1 FROM admins WHERE id = auth.uid()) -- Safety fallback needed? No, separate admin policy covers it.
+    -- Wait, Admin policy covers admins. This policy is for contributors.
   );
+-- Note: We might want unrestricted view for employees to see all processes in a job? 
+-- User said "assigned to this and this persons", suggesting visibility might be scoped.
+-- Sticking to restricted for now.
 
-CREATE POLICY "Employees can view all tasks"
-  ON tasks FOR SELECT
-  TO authenticated
-  USING (
-    EXISTS (SELECT 1 FROM employees WHERE id = auth.uid())
-  );
-
-CREATE POLICY "Clients can view tasks for their jobs"
-  ON tasks FOR SELECT
+CREATE POLICY "Clients can view job processes for their jobs"
+  ON job_processes FOR SELECT
   TO authenticated
   USING (
     EXISTS (
       SELECT 1 FROM jobs j
-      WHERE j.id = tasks.job_id AND j.client_id = auth.uid()
+      WHERE j.id = job_processes.job_id AND j.client_id = auth.uid()
     )
   );
 
-CREATE POLICY "Admins can insert tasks"
-  ON tasks FOR INSERT
+CREATE POLICY "Admins can insert job processes"
+  ON job_processes FOR INSERT
   TO authenticated
-  WITH CHECK (
-    EXISTS (SELECT 1 FROM admins WHERE id = auth.uid())
-  );
+  WITH CHECK (EXISTS (SELECT 1 FROM admins WHERE id = auth.uid()));
 
-CREATE POLICY "Admins can update tasks"
-  ON tasks FOR UPDATE
+CREATE POLICY "Admins can update job processes"
+  ON job_processes FOR UPDATE
   TO authenticated
-  USING (
-    EXISTS (SELECT 1 FROM admins WHERE id = auth.uid())
-  );
+  USING (EXISTS (SELECT 1 FROM admins WHERE id = auth.uid()));
 
-CREATE POLICY "Admins can delete tasks"
-  ON tasks FOR DELETE
+CREATE POLICY "Admins can delete job processes"
+  ON job_processes FOR DELETE
   TO authenticated
-  USING (
-    EXISTS (SELECT 1 FROM admins WHERE id = auth.uid())
-  );
+  USING (EXISTS (SELECT 1 FROM admins WHERE id = auth.uid()));
+
 
 -- =====================================================
--- 7. TASK_PROCESSES TABLE (Junction Table)
+-- 7. JOB PROCESS ASSIGNMENTS TABLE
 -- =====================================================
-CREATE TABLE IF NOT EXISTS task_processes (
+CREATE TABLE IF NOT EXISTS job_process_assignments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
-  sequence_order INTEGER NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  UNIQUE(task_id, process_id)
-);
-
--- Enable RLS
-ALTER TABLE task_processes ENABLE ROW LEVEL SECURITY;
-
--- RLS Policies for task_processes
-CREATE POLICY "Admins and employees can view task processes"
-  ON task_processes FOR SELECT
-  TO authenticated
-  USING (
-    EXISTS (SELECT 1 FROM admins WHERE id = auth.uid())
-    OR EXISTS (SELECT 1 FROM employees WHERE id = auth.uid())
-  );
-
-CREATE POLICY "Clients can view task processes for their jobs"
-  ON task_processes FOR SELECT
-  TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM tasks t
-      JOIN jobs j ON t.job_id = j.id
-      WHERE t.id = task_processes.task_id AND j.client_id = auth.uid()
-    )
-  );
-
-CREATE POLICY "Admins can insert task processes"
-  ON task_processes FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    EXISTS (SELECT 1 FROM admins WHERE id = auth.uid())
-  );
-
-CREATE POLICY "Admins can delete task processes"
-  ON task_processes FOR DELETE
-  TO authenticated
-  USING (
-    EXISTS (SELECT 1 FROM admins WHERE id = auth.uid())
-  );
-
--- =====================================================
--- 8. TASK_ASSIGNMENTS TABLE
--- =====================================================
-CREATE TABLE IF NOT EXISTS task_assignments (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-  assigned_to UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  job_process_id UUID NOT NULL REFERENCES job_processes(id) ON DELETE CASCADE,
+  contributor_id UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
   status VARCHAR(50) DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed', 'blocked')),
-  assigned_at TIMESTAMPTZ DEFAULT NOW(),
-  started_at TIMESTAMPTZ,
-  completed_at TIMESTAMPTZ,
-  notes TEXT,
+  progress INTEGER DEFAULT 0 CHECK (progress >= 0 AND progress <= 100),
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
-  UNIQUE(task_id, assigned_to)
+  UNIQUE(job_process_id, contributor_id)
 );
 
 -- Enable RLS
-ALTER TABLE task_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE job_process_assignments ENABLE ROW LEVEL SECURITY;
 
--- RLS Policies for task_assignments
-CREATE POLICY "Employees can view their own assignments"
-  ON task_assignments FOR SELECT
-  TO authenticated
-  USING (assigned_to = auth.uid());
-
+-- RLS Policies for job_process_assignments
 CREATE POLICY "Admins can view all assignments"
-  ON task_assignments FOR SELECT
+  ON job_process_assignments FOR SELECT
   TO authenticated
-  USING (
-    EXISTS (SELECT 1 FROM admins WHERE id = auth.uid())
-  );
+  USING (EXISTS (SELECT 1 FROM admins WHERE id = auth.uid()));
+
+CREATE POLICY "Contributors can view their own assignments"
+  ON job_process_assignments FOR SELECT
+  TO authenticated
+  USING (contributor_id = auth.uid());
 
 CREATE POLICY "Clients can view assignments for their jobs"
-  ON task_assignments FOR SELECT
+  ON job_process_assignments FOR SELECT
   TO authenticated
   USING (
     EXISTS (
-      SELECT 1 FROM tasks t
-      JOIN jobs j ON t.job_id = j.id
-      WHERE t.id = task_assignments.task_id AND j.client_id = auth.uid()
+      SELECT 1 FROM job_processes jp
+      JOIN jobs j ON jp.job_id = j.id
+      WHERE jp.id = job_process_assignments.job_process_id
+      AND j.client_id = auth.uid()
     )
   );
 
 CREATE POLICY "Admins can insert assignments"
-  ON task_assignments FOR INSERT
+  ON job_process_assignments FOR INSERT
   TO authenticated
-  WITH CHECK (
-    EXISTS (SELECT 1 FROM admins WHERE id = auth.uid())
-  );
+  WITH CHECK (EXISTS (SELECT 1 FROM admins WHERE id = auth.uid()));
 
 CREATE POLICY "Admins can update assignments"
-  ON task_assignments FOR UPDATE
+  ON job_process_assignments FOR UPDATE
   TO authenticated
-  USING (
-    EXISTS (SELECT 1 FROM admins WHERE id = auth.uid())
-  );
-
-CREATE POLICY "Employees can update their own assignment status"
-  ON task_assignments FOR UPDATE
-  TO authenticated
-  USING (assigned_to = auth.uid());
+  USING (EXISTS (SELECT 1 FROM admins WHERE id = auth.uid()));
 
 CREATE POLICY "Admins can delete assignments"
-  ON task_assignments FOR DELETE
+  ON job_process_assignments FOR DELETE
   TO authenticated
-  USING (
-    EXISTS (SELECT 1 FROM admins WHERE id = auth.uid())
-  );
+  USING (EXISTS (SELECT 1 FROM admins WHERE id = auth.uid()));
+
+CREATE POLICY "Contributors can update their own progress"
+  ON job_process_assignments FOR UPDATE
+  TO authenticated
+  USING (contributor_id = auth.uid());
+
+-- Renumbering subsequent sections manually if needed, but keeping comments aligned.
+-- 8. [REMOVED]
+
 
 -- =====================================================
 -- 9. AUDIT_LOGS TABLE
@@ -571,15 +521,15 @@ CREATE TRIGGER update_jobs_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION update_updated_at_column();
 
--- Triggers for tasks table
-CREATE TRIGGER update_tasks_updated_at
-  BEFORE UPDATE ON tasks
+-- Triggers for job_processes table
+CREATE TRIGGER update_job_processes_updated_at
+  BEFORE UPDATE ON job_processes
   FOR EACH ROW
   EXECUTE FUNCTION update_updated_at_column();
 
--- Triggers for task_assignments table
-CREATE TRIGGER update_task_assignments_updated_at
-  BEFORE UPDATE ON task_assignments
+-- Triggers for job_process_assignments table
+CREATE TRIGGER update_job_process_assignments_updated_at
+  BEFORE UPDATE ON job_process_assignments
   FOR EACH ROW
   EXECUTE FUNCTION update_updated_at_column();
 

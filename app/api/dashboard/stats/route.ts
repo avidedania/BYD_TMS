@@ -21,7 +21,7 @@ export async function GET() {
             { count: employeesCount },
             { count: clientsCount },
             { count: activeJobsCount },
-            { count: pendingTasksCount }
+            { count: pendingProcessesCount }
         ] = await Promise.all([
             // Total employees (all statuses)
             supabase
@@ -39,11 +39,11 @@ export async function GET() {
                 .select('*', { count: 'exact', head: true })
                 .eq('status', 'active'),
 
-            // Pending tasks
+            // Pending/In Progress processes
             supabase
-                .from('tasks')
+                .from('job_process_assignments')
                 .select('*', { count: 'exact', head: true })
-                .eq('status', 'pending')
+                .in('status', ['pending', 'in_progress'])
         ]);
 
         return NextResponse.json({
@@ -52,7 +52,7 @@ export async function GET() {
                 employees: employeesCount || 0,
                 clients: clientsCount || 0,
                 activeJobs: activeJobsCount || 0,
-                pendingTasks: pendingTasksCount || 0,
+                pendingProcesses: pendingProcessesCount || 0,
             }
         });
     } catch (error: any) {

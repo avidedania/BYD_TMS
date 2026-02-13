@@ -35,11 +35,9 @@ interface UserProfileProps {
 
 import { useAuth } from "@/contexts/AuthContext";
 
-// ... existing imports
-
 export function UserProfile() {
     const { toast } = useToast();
-    const { user } = useAuth();
+    const { user, updateUser } = useAuth();
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const [profile, setProfile] = useState<any>(null);
@@ -116,6 +114,8 @@ export function UserProfile() {
                     description: "Profile updated successfully.",
                 });
                 setProfile({ ...profile, ...data });
+                // Update the auth context so header shows new name
+                updateUser({ full_name: data.full_name });
             } else {
                 throw new Error(result.error);
             }

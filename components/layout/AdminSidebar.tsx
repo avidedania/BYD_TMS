@@ -41,7 +41,7 @@ const navItems: NavItem[] = [
         icon: Users,
         children: [
             {
-                title: "Employees",
+                title: "Contributors",
                 href: "/admin_dashboard/employees",
                 icon: Users,
             },
@@ -57,15 +57,16 @@ const navItems: NavItem[] = [
         href: "/admin_dashboard/jobs",
         icon: Briefcase,
     },
-    {
-        title: "Tasks",
-        href: "/admin_dashboard/tasks",
-        icon: CheckSquare,
-    },
+
     {
         title: "Processes",
         href: "/admin_dashboard/processes",
         icon: Settings,
+    },
+    {
+        title: "Assigned Processes",
+        href: "/admin_dashboard/assignments",
+        icon: Users,
     },
     {
         title: "Time Tracking",

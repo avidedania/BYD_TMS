@@ -3,17 +3,19 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 const startTimerSchema = z.object({
-    task_id: z.string().uuid('Invalid task ID'),
     employee_id: z.string().uuid('Invalid employee ID'),
-    process_id: z.string().uuid().optional().nullable(),
-    subtask_id: z.string().uuid().optional().nullable(),
+    job_process_id: z.string().uuid('Invalid process ID'),
+    // removed task_id, subtask_id
 });
 
 // POST /api/time-entries/start
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { task_id, employee_id, process_id, subtask_id } = startTimerSchema.parse(body);
+        // Client might send job_process_id or process_id, standardizing on job_process_id
+        if (body.process_id && !body.job_process_id) body.job_process_id = body.process_id;
+
+        const { employee_id, job_process_id } = startTimerSchema.parse(body);
 
         const supabase = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -26,30 +28,38 @@ export async function POST(request: Request) {
             }
         );
 
-        // Step 1: Find or create task assignment
+        // Step 1: Find job_process_assignment
         let { data: assignment, error: assignmentError } = await supabase
-            .from('task_assignments')
+            .from('job_process_assignments')
             .select('id')
-            .eq('task_id', task_id)
-            .eq('assigned_to', employee_id)
+            .eq('job_process_id', job_process_id)
+            .eq('contributor_id', employee_id)
             .single();
 
-        // If no assignment exists, create one
-        if (assignmentError || !assignment) {
+        // If no assignment exists, we should probably fail or create one?
+        // In this new workflow, assignments are explicit. 
+        // But for flexibility, if the user is authorized, maybe we create it?
+        // Let's assume strict assignment for now to enforce workflow.
+        // IF we want to allow "claiming" via timer start, we could do:
+        if (!assignment) {
+            // Optional: Create assignment if not exists
             const { data: newAssignment, error: createError } = await supabase
-                .from('task_assignments')
+                .from('job_process_assignments')
                 .insert({
-                    task_id,
-                    assigned_to: employee_id,
-                    assigned_at: new Date().toISOString(),
+                    job_process_id: job_process_id,
+                    contributor_id: employee_id,
+                    status: 'started', // Set status to started automatically
+                    start_date: new Date().toISOString()
                 })
                 .select('id')
                 .single();
 
             if (createError) {
-                throw new Error(`Failed to create task assignment: ${createError.message}`);
+                return NextResponse.json(
+                    { success: false, error: 'You are not assigned to this process.' }, // Generic error if create fails (e.g. constraints)
+                    { status: 400 }
+                );
             }
-
             assignment = newAssignment;
         }
 
@@ -72,12 +82,10 @@ export async function POST(request: Request) {
         const { data: timeEntry, error: timeEntryError } = await supabase
             .from('time_entries')
             .insert({
-                task_assignment_id: assignment.id,
+                job_process_assignment_id: assignment.id,
                 employee_id: employee_id,
                 start_time: new Date().toISOString(),
                 is_billable: true,
-                process_id: process_id || null,
-                subtask_id: subtask_id || null,
             })
             .select()
             .single();

@@ -33,7 +33,7 @@ import { useToast } from "@/hooks/use-toast";
 const processSchema = z.object({
     name: z.string().min(1, "Process name is required"),
     description: z.string().optional(),
-    sequence_order: z.coerce.number().min(1, "Sequence order must be at least 1"),
+    sequence_number: z.coerce.number().min(1, "Sequence number must be at least 1"),
     hourly_rate: z.coerce.number().nonnegative("Hourly rate must be non-negative").default(0),
     is_active: z.boolean().default(true),
 });
@@ -54,7 +54,7 @@ export function AddEditProcessDialog({ open, onClose, process, onProcessSaved }:
         defaultValues: {
             name: "",
             description: "",
-            sequence_order: 1,
+            sequence_number: 1,
             hourly_rate: 0,
             is_active: true,
         },
@@ -66,7 +66,7 @@ export function AddEditProcessDialog({ open, onClose, process, onProcessSaved }:
                 form.reset({
                     name: process.name,
                     description: process.description || "",
-                    sequence_order: process.sequence_order,
+                    sequence_number: process.sequence_number,
                     hourly_rate: process.hourly_rate || 0,
                     is_active: process.is_active,
                 });
@@ -74,7 +74,7 @@ export function AddEditProcessDialog({ open, onClose, process, onProcessSaved }:
                 form.reset({
                     name: "",
                     description: "",
-                    sequence_order: 1,
+                    sequence_number: 1,
                     hourly_rate: 0,
                     is_active: true,
                 });
@@ -183,14 +183,14 @@ export function AddEditProcessDialog({ open, onClose, process, onProcessSaved }:
                         <div className="flex gap-4">
                             <FormField
                                 control={form.control}
-                                name="sequence_order"
+                                name="sequence_number"
                                 render={({ field }) => (
                                     <FormItem className="flex-1">
-                                        <FormLabel>Sequence Order</FormLabel>
+                                        <FormLabel>Sequence Number</FormLabel>
                                         <FormControl>
                                             <Input type="number" min="1" {...field} onChange={e => field.onChange(e.target.value)} />
                                         </FormControl>
-                                        <FormDescription>Order in the workflow.</FormDescription>
+                                        <FormDescription>Order in the workflow (1 to 33).</FormDescription>
                                         <FormMessage />
                                     </FormItem>
                                 )}

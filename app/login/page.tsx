@@ -14,7 +14,7 @@ export default function LoginPage() {
     const { login } = useAuth();
     const { toast } = useToast();
     const [email, setEmail] = useState("");
-    const [role, setRole] = useState<'admin' | 'employee' | 'client'>('employee');
+    const [role, setRole] = useState<'admin' | 'contributor' | 'client'>('contributor');
     const [loading, setLoading] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -67,14 +67,14 @@ export default function LoginPage() {
                             <Label htmlFor="role">I am a</Label>
                             <Select
                                 value={role}
-                                onValueChange={(value: 'admin' | 'employee' | 'client') => setRole(value)}
+                                onValueChange={(value: 'admin' | 'contributor' | 'client') => setRole(value)}
                             >
                                 <SelectTrigger id="role">
                                     <SelectValue placeholder="Select your role" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="admin">Admin</SelectItem>
-                                    <SelectItem value="employee">Employee</SelectItem>
+                                    <SelectItem value="contributor">Contributor</SelectItem>
                                     <SelectItem value="client">Client</SelectItem>
                                 </SelectContent>
                             </Select>

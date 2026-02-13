@@ -3,8 +3,6 @@ import { NextResponse } from 'next/server'
 
 // GET /api/time-entries/by-process
 // Returns time entries grouped by process for client view
-// GET /api/time-entries/by-process
-// Returns time entries grouped by process for client view
 export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url)
@@ -30,6 +28,7 @@ export async function GET(request: Request) {
         )
 
         // Get time entries for client's jobs, grouped by process
+        // Query path: time_entries -> job_process_assignment -> job_process -> job -> client
         let query = supabase
             .from('time_entries')
             .select(`
@@ -37,15 +36,10 @@ export async function GET(request: Request) {
                 duration_minutes,
                 start_time,
                 end_time,
-                process_id,
-                process:processes(
+                job_process_assignment:job_process_assignments!inner(
+                  job_process:job_processes!inner(
                     id,
-                    name
-                ),
-                task_assignment:task_assignments!inner(
-                  task:tasks!inner(
-                    id,
-                    task_name,
+                    process:processes(name),
                     job:jobs!inner(
                       id,
                       job_name,
@@ -55,11 +49,11 @@ export async function GET(request: Request) {
                 ),
                 employee:employees(full_name)
             `)
-            .eq('task_assignment.task.job.client_id', client_id)
+            .eq('job_process_assignment.job_process.job.client_id', client_id)
             .not('end_time', 'is', null) // Only completed entries
 
         if (job_id && job_id !== 'all') {
-            query = query.eq('task_assignment.task.job.id', job_id)
+            query = query.eq('job_process_assignment.job_process.job.id', job_id)
         }
 
         const { data: timeEntries, error } = await query
@@ -70,10 +64,13 @@ export async function GET(request: Request) {
         const processGroups: Record<string, any> = {}
 
         timeEntries?.forEach((entry: any) => {
-            const process = entry.process
-            const processId = process ? process.id : 'unspecified'
+            const assignment = entry.job_process_assignment;
+            const jobProcess = assignment?.job_process;
+            const process = jobProcess?.process;
+            const job = jobProcess?.job;
+
+            const processId = jobProcess?.id || 'unspecified'
             const processName = process ? process.name : 'General / Unspecified'
-            const task = entry.task_assignment?.task
 
             if (!processGroups[processId]) {
                 processGroups[processId] = {
@@ -87,8 +84,8 @@ export async function GET(request: Request) {
 
             processGroups[processId].total_minutes += entry.duration_minutes || 0
             processGroups[processId].entry_count += 1
-            if (task?.job) {
-                processGroups[processId].jobs.add(task.job.job_name)
+            if (job) {
+                processGroups[processId].jobs.add(job.job_name)
             }
         })
 

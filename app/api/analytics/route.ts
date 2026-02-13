@@ -16,25 +16,25 @@ export async function GET() {
             }
         );
 
-        // Fetch task statistics by status using COUNT queries (much faster)
+        // Fetch process statistics by status using COUNT queries
         const [
-            { count: pendingTasks },
-            { count: inProgressTasks },
-            { count: completedTasks }
+            { count: pendingProcesses },
+            { count: inProgressProcesses },
+            { count: completedProcesses }
         ] = await Promise.all([
-            supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
-            supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('status', 'in_progress'),
-            supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('status', 'completed')
+            supabase.from('job_processes').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+            supabase.from('job_processes').select('*', { count: 'exact', head: true }).eq('status', 'in_progress'),
+            supabase.from('job_processes').select('*', { count: 'exact', head: true }).eq('status', 'completed')
         ]);
 
-        const taskStats = {
-            pending: pendingTasks || 0,
-            in_progress: inProgressTasks || 0,
-            completed: completedTasks || 0,
+        const taskStats = { // Keeping name 'taskStats' for frontend compatibility or rename if frontend updated
+            pending: pendingProcesses || 0,
+            in_progress: inProgressProcesses || 0,
+            completed: completedProcesses || 0,
         };
 
         // Fetch job statistics by status using COUNT queries
-        // Note: Database uses 'active', 'on_hold', 'completed', 'cancelled' (not 'pending' or 'in_progress')
+        // Note: Database uses 'active', 'on_hold', 'completed', 'cancelled'
         const [
             { count: activeJobs },
             { count: completedJobs },
@@ -47,46 +47,43 @@ export async function GET() {
             supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('status', 'cancelled')
         ]);
 
-        // Map database statuses to chart-friendly names
         const jobStats = {
-            pending: 0, // Not used in database, but kept for chart compatibility
-            in_progress: activeJobs || 0, // Map 'active' to 'in_progress' for chart
+            pending: 0,
+            in_progress: activeJobs || 0,
             completed: completedJobs || 0,
             on_hold: onHoldJobs || 0,
-            cancelled: cancelledJobs || 0, // Additional status
+            cancelled: cancelledJobs || 0,
         };
 
-        // Fetch employee workload - optimized: only fetch what we need
+        // Fetch employee workload - use job_process_assignments
         const { data: assignments } = await supabase
-            .from('task_assignments')
+            .from('job_process_assignments')
             .select(`
-                assigned_to,
-                tasks:task_id (
-                    status
-                )
+                contributor_id,
+                status
             `)
-            .limit(1000); // Reasonable limit
+            .limit(1000);
 
         // Get unique employee IDs
-        const employeeIds = [...new Set(assignments?.map(a => a.assigned_to) || [])];
-        
-        // Fetch employee names in one query
+        const employeeIds = [...new Set(assignments?.map(a => a.contributor_id) || [])];
+
+        // Fetch employee names
         const { data: employees } = await supabase
             .from('employees')
             .select('id, full_name')
-            .in('id', employeeIds.slice(0, 10)); // Top 10 employees
+            .in('id', employeeIds.slice(0, 10));
 
         const employeeMap = new Map(employees?.map(e => [e.id, e.full_name]) || []);
 
-        // Group by employee (only for employees we fetched)
+        // Group by employee
         const employeeWorkload: { [key: string]: { name: string; total: number; completed: number; pending: number } } = {};
 
         assignments?.forEach((assignment: any) => {
-            const empId = assignment.assigned_to;
-            if (!employeeMap.has(empId)) return; // Skip if not in top employees
+            const empId = assignment.contributor_id;
+            if (!employeeMap.has(empId)) return;
 
             const empName = employeeMap.get(empId) || 'Unknown';
-            const taskStatus = assignment.tasks?.status;
+            const status = assignment.status;
 
             if (!employeeWorkload[empId]) {
                 employeeWorkload[empId] = {
@@ -98,7 +95,7 @@ export async function GET() {
             }
 
             employeeWorkload[empId].total++;
-            if (taskStatus === 'completed') {
+            if (status === 'completed') {
                 employeeWorkload[empId].completed++;
             } else {
                 employeeWorkload[empId].pending++;
@@ -135,9 +132,8 @@ export async function GET() {
         timeEntries?.forEach((entry: any) => {
             const dateKey = entry.start_time.split('T')[0];
             if (timeByDay[dateKey] !== undefined) {
-                // Use duration_minutes if available, otherwise calculate
-                const hours = entry.duration_minutes 
-                    ? entry.duration_minutes / 60 
+                const hours = entry.duration_minutes
+                    ? entry.duration_minutes / 60
                     : (new Date(entry.end_time).getTime() - new Date(entry.start_time).getTime()) / (1000 * 60 * 60);
                 timeByDay[dateKey] += hours;
             }
@@ -145,18 +141,21 @@ export async function GET() {
 
         const timeTrackingData = last7Days.map(day => ({
             name: day.day,
-            hours: Math.round(timeByDay[day.date] * 10) / 10, // Round to 1 decimal
+            hours: Math.round(timeByDay[day.date] * 10) / 10,
         }));
 
-        // Fetch task priority distribution using COUNT queries
+        // Fetch process priority distribution
+        // Note: job_processes might need a priority column if we want this, 
+        // otherwise logic needs update. job_processes has 'priority'? 
+        // Checked logic: `Update job_processes table (add status, priority...)` - YES.
         const [
             { count: lowPriority },
             { count: mediumPriority },
             { count: highPriority }
         ] = await Promise.all([
-            supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('priority', 'low'),
-            supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('priority', 'medium'),
-            supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('priority', 'high')
+            supabase.from('job_processes').select('*', { count: 'exact', head: true }).eq('priority', 'low'),
+            supabase.from('job_processes').select('*', { count: 'exact', head: true }).eq('priority', 'medium'),
+            supabase.from('job_processes').select('*', { count: 'exact', head: true }).eq('priority', 'high')
         ]);
 
         const priorityStats = {
@@ -168,7 +167,7 @@ export async function GET() {
         return NextResponse.json({
             success: true,
             data: {
-                taskStats,
+                taskStats, // Frontend expects this key, but values are now processes
                 jobStats,
                 employeeWorkload: employeeWorkloadArray,
                 timeTracking: timeTrackingData,

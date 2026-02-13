@@ -4,10 +4,10 @@ import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { 
-    CheckCircle2, 
-    Circle, 
-    ArrowRight, 
+import {
+    CheckCircle2,
+    Circle,
+    ArrowRight,
     X,
     Users,
     Briefcase,
@@ -41,11 +41,11 @@ const workflowSteps: WorkflowStep[] = [
     },
     {
         step: 2,
-        title: "Add Team Members",
-        description: "Create employee accounts and assign them to departments",
+        title: "Add Contributors",
+        description: "Create contributor accounts and assign them to departments",
         icon: <Users className="h-5 w-5" />,
         action: {
-            label: "Add Employees",
+            label: "Add Contributors",
             href: "/admin_dashboard/employees"
         }
     },
@@ -72,7 +72,7 @@ const workflowSteps: WorkflowStep[] = [
     {
         step: 5,
         title: "Create Tasks",
-        description: "Break down the job into tasks, assign them to employees, and link them to processes",
+        description: "Break down the job into tasks, assign them to contributors, and link them to processes",
         icon: <ListTodo className="h-5 w-5" />,
         action: {
             label: "Create Tasks",
@@ -82,7 +82,7 @@ const workflowSteps: WorkflowStep[] = [
     {
         step: 6,
         title: "Track Time & Progress",
-        description: "Employees track time on tasks, and you monitor progress through dashboards",
+        description: "Contributors track time on tasks, and you monitor progress through dashboards",
         icon: <Clock className="h-5 w-5" />,
         action: {
             label: "View Time Tracking",
@@ -122,11 +122,10 @@ export function WorkflowGuide({ onClose, showCloseButton = true }: WorkflowGuide
                     {workflowSteps.map((step, index) => (
                         <div key={step.step} className="flex items-center flex-1">
                             <div className="flex flex-col items-center flex-1">
-                                <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 ${
-                                    index <= currentStep 
-                                        ? 'bg-primary text-primary-foreground border-primary' 
-                                        : 'bg-muted border-muted-foreground/20'
-                                }`}>
+                                <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 ${index <= currentStep
+                                    ? 'bg-primary text-primary-foreground border-primary'
+                                    : 'bg-muted border-muted-foreground/20'
+                                    }`}>
                                     {index < currentStep ? (
                                         <CheckCircle2 className="h-5 w-5" />
                                     ) : (
@@ -138,9 +137,8 @@ export function WorkflowGuide({ onClose, showCloseButton = true }: WorkflowGuide
                                 </p>
                             </div>
                             {index < workflowSteps.length - 1 && (
-                                <div className={`flex-1 h-0.5 mx-2 ${
-                                    index < currentStep ? 'bg-primary' : 'bg-muted'
-                                }`} />
+                                <div className={`flex-1 h-0.5 mx-2 ${index < currentStep ? 'bg-primary' : 'bg-muted'
+                                    }`} />
                             )}
                         </div>
                     ))}
@@ -162,7 +160,7 @@ export function WorkflowGuide({ onClose, showCloseButton = true }: WorkflowGuide
                                     {workflowSteps[currentStep].description}
                                 </p>
                                 {workflowSteps[currentStep].action && (
-                                    <Button 
+                                    <Button
                                         onClick={() => window.location.href = workflowSteps[currentStep].action!.href}
                                         variant="default"
                                     >
@@ -189,9 +187,8 @@ export function WorkflowGuide({ onClose, showCloseButton = true }: WorkflowGuide
                             <button
                                 key={index}
                                 onClick={() => setCurrentStep(index)}
-                                className={`w-2 h-2 rounded-full ${
-                                    index === currentStep ? 'bg-primary' : 'bg-muted'
-                                }`}
+                                className={`w-2 h-2 rounded-full ${index === currentStep ? 'bg-primary' : 'bg-muted'
+                                    }`}
                                 aria-label={`Go to step ${index + 1}`}
                             />
                         ))}
@@ -209,10 +206,10 @@ export function WorkflowGuide({ onClose, showCloseButton = true }: WorkflowGuide
                 <div className="border-t pt-4">
                     <h4 className="text-sm font-semibold mb-2">Quick Tips:</h4>
                     <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
-                        <li>Hourly rates are set per process, not per employee</li>
+                        <li>Hourly rates are set per process, not per contributor</li>
                         <li>Jobs can have multiple processes selected</li>
                         <li>Tasks must be linked to a process from the selected job processes</li>
-                        <li>Employees track time on tasks, which calculates costs based on process rates</li>
+                        <li>Contributors track time on tasks, which calculates costs based on process rates</li>
                     </ul>
                 </div>
             </CardContent>

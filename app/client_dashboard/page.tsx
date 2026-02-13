@@ -1,15 +1,14 @@
 "use client";
 
-import { ClientSidebar } from "@/components/layout/ClientSidebar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Briefcase, CheckCircle, Clock, TrendingUp, Building2, Calendar, ArrowRight, AlertCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ClientJobDetailsDialog } from "@/components/jobs/ClientJobDetailsDialog";
+import { useJobsRealtime, useJobProcessesRealtime } from "@/hooks/use-realtime-subscription";
 
 interface Job {
     id: string;
@@ -41,7 +40,7 @@ export default function ClientDashboardPage() {
         }
     }, [user, authLoading]);
 
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         if (!user) return;
 
         try {
@@ -71,7 +70,11 @@ export default function ClientDashboardPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [user]);
+
+    // Real-time subscriptions for automatic updates
+    useJobsRealtime(fetchData, !!user);
+    useJobProcessesRealtime(fetchData, !!user);
 
     const getStatusColor = (status: string) => {
         switch (status) {
@@ -96,18 +99,10 @@ export default function ClientDashboardPage() {
     const activeJobs = jobs.filter(j => j.status === 'active').slice(0, 3);
 
     return (
-        <div className="flex h-screen">
-            <ClientSidebar />
-
-            <div className="flex-1 flex flex-col overflow-hidden">
-                <DashboardHeader
-                    title="Client Dashboard"
-                    description="Track your projects and progress"
-                />
-
-                {/* Main Content */}
-                <div className="flex-1 overflow-y-auto bg-muted/20">
-                    <div className="p-6 max-w-7xl mx-auto space-y-6">
+        <div className="flex flex-col h-screen">
+            {/* Main Content */}
+            <div className="flex-1 overflow-y-auto bg-muted/20">
+                <div className="p-6 max-w-7xl mx-auto space-y-6">
                         {/* Stats Grid - Clickable Cards */}
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                             <Link href="/client_dashboard/jobs">
@@ -342,63 +337,8 @@ export default function ClientDashboardPage() {
                                 </CardContent>
                             </Card>
                         </div>
-
-                        {/* Quick Actions */}
-                        <div className="grid md:grid-cols-2 gap-4">
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle>Quick Actions</CardTitle>
-                                    <CardDescription>Common tasks and shortcuts</CardDescription>
-                                </CardHeader>
-                                <CardContent className="space-y-2">
-                                    <Link href="/client_dashboard/jobs">
-                                        <Button variant="outline" className="w-full justify-start h-auto py-3">
-                                            <Briefcase className="h-5 w-5 mr-3" />
-                                            <div className="text-left flex-1">
-                                                <div className="font-medium">View All Projects</div>
-                                                <div className="text-xs text-muted-foreground">See complete project list</div>
-                                            </div>
-                                            <ArrowRight className="h-4 w-4 ml-auto" />
-                                        </Button>
-                                    </Link>
-                                    <Link href="/client_dashboard/time-reports">
-                                        <Button variant="outline" className="w-full justify-start h-auto py-3">
-                                            <Clock className="h-5 w-5 mr-3" />
-                                            <div className="text-left flex-1">
-                                                <div className="font-medium">Time Reports</div>
-                                                <div className="text-xs text-muted-foreground">View time by process</div>
-                                            </div>
-                                            <ArrowRight className="h-4 w-4 ml-auto" />
-                                        </Button>
-                                    </Link>
-                                </CardContent>
-                            </Card>
-
-                            {/* Summary Info */}
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle>Project Summary</CardTitle>
-                                    <CardDescription>Overview of your projects</CardDescription>
-                                </CardHeader>
-                                <CardContent className="space-y-3">
-                                    <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                                        <span className="text-sm font-medium">Total Projects</span>
-                                        <span className="text-lg font-bold">{stats.myJobs}</span>
-                                    </div>
-                                    <div className="flex items-center justify-between p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                                        <span className="text-sm font-medium">Active Now</span>
-                                        <span className="text-lg font-bold text-blue-600 dark:text-blue-400">{stats.activeJobs}</span>
-                                    </div>
-                                    <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                                        <span className="text-sm font-medium">Completed</span>
-                                        <span className="text-lg font-bold text-green-600 dark:text-green-400">{stats.completedJobs}</span>
-                                    </div>
-                                </CardContent>
-                            </Card>
-                        </div>
                     </div>
                 </div>
-            </div>
 
             {/* Job Details Dialog */}
             {selectedJob && (

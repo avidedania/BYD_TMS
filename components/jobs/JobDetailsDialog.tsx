@@ -44,14 +44,71 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
     const [rejectingProcessId, setRejectingProcessId] = useState<string | null>(null);
     const [rejectionComment, setRejectionComment] = useState("");
     const [activeCommentProcessId, setActiveCommentProcessId] = useState<string | null>(null);
-    const [refreshAttachments, setRefreshAttachments] = useState(0);
+    const [employees, setEmployees] = useState<any[]>([]);
+    const [assigningProcessId, setAssigningProcessId] = useState<string | null>(null);
+    const [selectedContributorId, setSelectedContributorId] = useState<string>("");
 
     useEffect(() => {
         if (open && job) {
-            setFullJob(job); // Initialize with passed data
+            setFullJob(job);
             fetchJobDetails();
+            if (user?.role === 'admin') {
+                fetchEmployees();
+            }
         }
-    }, [open, job]);
+    }, [open, job, user]);
+
+    const fetchEmployees = async () => {
+        try {
+            const res = await fetch('/api/employees?role=employee&status=active'); // Assuming this endpoint exists
+            const data = await res.json();
+            if (data.success) setEmployees(data.data);
+        } catch (error) {
+            console.error("Error fetching employees:", error);
+        }
+    };
+
+    const handleAssignContributor = async () => {
+        if (!assigningProcessId || !selectedContributorId) return;
+        try {
+            const res = await fetch(`/api/job-processes/${assigningProcessId}/assignments`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ contributor_id: selectedContributorId })
+            });
+            const data = await res.json();
+            if (data.success) {
+                toast.success("Contributor assigned successfully");
+                setAssigningProcessId(null);
+                setSelectedContributorId("");
+                fetchJobDetails();
+            } else {
+                toast.error(data.error || "Failed to assign contributor");
+            }
+        } catch (error) {
+            console.error("Error assigning contributor:", error);
+            toast.error("Failed to assign contributor");
+        }
+    };
+
+    const handleRemoveAssignment = async (processId: string, contributorId: string) => {
+        if (!confirm("Are you sure you want to remove this contributor?")) return;
+        try {
+            const res = await fetch(`/api/job-processes/${processId}/assignments?contributor_id=${contributorId}`, {
+                method: 'DELETE'
+            });
+            const data = await res.json();
+            if (data.success) {
+                toast.success("Assignment removed");
+                fetchJobDetails();
+            } else {
+                toast.error(data.error || "Failed to remove assignment");
+            }
+        } catch (error) {
+            console.error("Error removing assignment:", error);
+            toast.error("Failed to remove assignment");
+        }
+    };
 
     const fetchJobDetails = async () => {
         if (!job?.id) return;
@@ -92,17 +149,12 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
         }
     };
 
+    const [refreshAttachments, setRefreshAttachments] = useState(0);
+
     if (!job) return null;
 
     // Use fullJob for rendering if available, otherwise fallback to job (partial)
     const displayJob = fullJob || job;
-
-    console.log("JobDetailsDialog displayJob:", displayJob);
-    if (displayJob?.job_processes) {
-        console.log("Job Processes:", displayJob.job_processes);
-    } else {
-        console.log("No job_processes found in displayJob");
-    }
 
     const formatDate = (date: string | null) => {
         if (!date) return "Not set";
@@ -122,6 +174,8 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
             minute: "2-digit",
         });
     };
+
+
 
     return (
         <Dialog open={open} onOpenChange={onClose}>
@@ -168,6 +222,65 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
                             </>
                         )}
 
+                        {/* Selected Processes Section */}
+                        <div>
+                            <div className="flex items-center gap-2 mb-4">
+                                <Briefcase className="h-4 w-4 text-muted-foreground" />
+                                <p className="text-sm font-medium">Selected Processes</p>
+                                <Badge variant="secondary" className="text-xs">
+                                    {displayJob.job_processes?.length || 0} processes
+                                </Badge>
+                            </div>
+                            {displayJob.job_processes && displayJob.job_processes.length > 0 ? (
+                                <div className="grid gap-2">
+                                    {displayJob.job_processes
+                                        .sort((a: any, b: any) => (a.process?.sequence_number || 0) - (b.process?.sequence_number || 0))
+                                        .map((jp: any) => (
+                                            <div 
+                                                key={jp.id} 
+                                                className="flex items-center justify-between p-3 bg-muted/40 rounded-md border"
+                                            >
+                                                <div className="flex items-center gap-3">
+                                                    <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-medium">
+                                                        {jp.process?.sequence_number || '?'}
+                                                    </span>
+                                                    <div>
+                                                        <p className="text-sm font-medium">{jp.process?.name || 'Unknown Process'}</p>
+                                                        {jp.process?.description && (
+                                                            <p className="text-xs text-muted-foreground">{jp.process.description}</p>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <Badge 
+                                                        variant={
+                                                            jp.status === 'completed' ? 'default' : 
+                                                            jp.status === 'in_progress' ? 'secondary' : 
+                                                            'outline'
+                                                        } 
+                                                        className="text-xs"
+                                                    >
+                                                        {jp.status.replace(/_/g, ' ')}
+                                                    </Badge>
+                                                    {jp.assignments && jp.assignments.length > 0 && (
+                                                        <Badge variant="outline" className="text-xs">
+                                                            {jp.assignments.length} assigned
+                                                        </Badge>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))}
+                                </div>
+                            ) : (
+                                <div className="text-center py-6 bg-muted/30 rounded-md border border-dashed">
+                                    <Briefcase className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
+                                    <p className="text-sm text-muted-foreground">No processes selected for this job</p>
+                                    <p className="text-xs text-muted-foreground mt-1">Edit the job to add processes</p>
+                                </div>
+                            )}
+                        </div>
+                        <Separator />
+
                         {/* Attachments Section */}
                         <div>
                             <div className="flex items-center gap-2 mb-4">
@@ -184,33 +297,36 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
                         </div>
                         <Separator />
 
-                        {/* Job Progress (Processes & Tasks) */}
-                        {displayJob.job_processes && displayJob.job_processes.length > 0 && (
+                        {/* Contributor Assignments - Detailed view with assignments */}
+                        {displayJob.job_processes && displayJob.job_processes.length > 0 && displayJob.job_processes.some((jp: any) => jp.assignments && jp.assignments.length > 0) && (
                             <>
                                 <div>
                                     <div className="flex items-center gap-2 mb-4">
-                                        <Briefcase className="h-4 w-4 text-muted-foreground" />
-                                        <p className="text-sm font-medium">Job Progress</p>
+                                        <User className="h-4 w-4 text-muted-foreground" />
+                                        <p className="text-sm font-medium">Contributor Assignments & Progress</p>
                                     </div>
                                     <div className="space-y-4">
                                         {displayJob.job_processes
-                                            .sort((a: any, b: any) => (a.process_lookup?.sequence_number || 0) - (b.process_lookup?.sequence_number || 0))
+                                            .sort((a: any, b: any) => (a.process?.sequence_number || 0) - (b.process?.sequence_number || 0))
                                             .map((jp: any) => {
-                                                const processTasks = displayJob.tasks?.filter((t: any) => t.process_id === jp.id) || [];
+                                                const assignments = jp.assignments || [];
                                                 return (
                                                     <div key={jp.id} className="border rounded-md overflow-hidden">
                                                         <div className="bg-muted/40 p-3 flex justify-between items-center border-b">
-                                                            <h4 className="font-medium text-sm">{jp.process_lookup?.name || 'Unknown Process'}</h4>
+                                                            <div className="flex items-center gap-2">
+                                                                <h4 className="font-medium text-sm">{jp.process?.name || 'Unknown Process'}</h4>
+                                                                {jp.description && (
+                                                                    <span className="text-xs text-muted-foreground hidden sm:inline-block">- {jp.description}</span>
+                                                                )}
+                                                            </div>
                                                             <div className="flex items-center gap-2">
                                                                 <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setActiveCommentProcessId(jp.id)}>
                                                                     <MessageSquare className="h-3.5 w-3.5" />
                                                                 </Button>
-                                                                <span className="text-xs text-muted-foreground">
-                                                                    {processTasks.filter((t: any) => t.status === 'completed').length}/{processTasks.length} Tasks
-                                                                </span>
                                                                 <Badge variant={jp.status === 'completed' ? 'default' : 'outline'} className="text-xs">
                                                                     {jp.status.toUpperCase().replace(/_/g, ' ')}
                                                                 </Badge>
+
                                                                 {(jp.status === 'submitted_to_admin' || jp.status === 'submitted_to_client') && user?.role === 'admin' && (
                                                                     <div className="flex gap-2 ml-2">
                                                                         <Button size="sm" variant="outline" className="h-6 px-2 text-green-600 hover:text-green-700 hover:bg-green-50" onClick={() => handleProcessAction(jp.id, 'approve')}>
@@ -221,8 +337,21 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
                                                                         </Button>
                                                                     </div>
                                                                 )}
+
+                                                                {user?.role === 'admin' && (
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        className="h-6 px-2 text-xs"
+                                                                        onClick={() => setAssigningProcessId(assigningProcessId === jp.id ? null : jp.id)}
+                                                                    >
+                                                                        + Assign
+                                                                    </Button>
+                                                                )}
                                                             </div>
                                                         </div>
+
+                                                        {/* Rejection Comment Input */}
                                                         {rejectingProcessId === jp.id && (
                                                             <div className="p-3 bg-red-50 border-b space-y-2">
                                                                 <Textarea
@@ -237,33 +366,64 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
                                                                 </div>
                                                             </div>
                                                         )}
+
+                                                        {/* Assignment Input */}
+                                                        {assigningProcessId === jp.id && (
+                                                            <div className="p-3 bg-muted/20 border-b flex gap-2 items-center">
+                                                                <select
+                                                                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                                                                    value={selectedContributorId}
+                                                                    onChange={(e) => setSelectedContributorId(e.target.value)}
+                                                                >
+                                                                    <option value="">Select Contributor...</option>
+                                                                    {employees.map(emp => (
+                                                                        <option key={emp.id} value={emp.id}>{emp.full_name}</option>
+                                                                    ))}
+                                                                </select>
+                                                                <Button size="sm" onClick={handleAssignContributor}>Assign</Button>
+                                                                <Button size="sm" variant="ghost" onClick={() => setAssigningProcessId(null)}>Cancel</Button>
+                                                            </div>
+                                                        )}
+
+                                                        {/* Assignments List */}
                                                         <div className="p-3 space-y-2 bg-card">
-                                                            {processTasks.length > 0 ? (
-                                                                processTasks.map((task: any) => (
-                                                                    <div key={task.id} className="flex justify-between items-center p-2 rounded-md border bg-background hover:bg-muted/50 transition-colors">
+                                                            {assignments.length > 0 ? (
+                                                                assignments.map((assignment: any) => (
+                                                                    <div key={assignment.id} className="flex justify-between items-center p-2 rounded-md border bg-background hover:bg-muted/50 transition-colors">
                                                                         <div className="flex flex-col">
-                                                                            <span className="text-sm font-medium">{task.task_name}</span>
-                                                                            {task.task_assignments?.[0]?.employee && (
-                                                                                <span className="text-xs text-muted-foreground flex items-center mt-1">
-                                                                                    <User className="h-3 w-3 mr-1" />
-                                                                                    {task.task_assignments[0].employee.full_name}
-                                                                                </span>
-                                                                            )}
+                                                                            <span className="text-sm font-medium flex items-center gap-2">
+                                                                                <User className="h-3 w-3 text-muted-foreground" />
+                                                                                {assignment.contributor?.full_name || 'Unknown'}
+                                                                            </span>
+                                                                            <div className="flex items-center gap-2 mt-1">
+                                                                                <div className="w-24 h-2 bg-secondary rounded-full overflow-hidden">
+                                                                                    <div
+                                                                                        className="h-full bg-primary"
+                                                                                        style={{ width: `${assignment.progress}%` }}
+                                                                                    />
+                                                                                </div>
+                                                                                <span className="text-xs text-muted-foreground">{assignment.progress}%</span>
+                                                                            </div>
                                                                         </div>
                                                                         <div className="flex items-center gap-2">
-                                                                            {task.due_date && (
-                                                                                <Badge variant="outline" className="text-xs font-normal">
-                                                                                    {new Date(task.due_date).toLocaleDateString()}
-                                                                                </Badge>
-                                                                            )}
-                                                                            <Badge variant={statusColors[task.status] as any || 'outline'}>
-                                                                                {task.status.replace("_", " ")}
+                                                                            <Badge variant="outline" className="text-xs font-normal">
+                                                                                {assignment.status.replace("_", " ")}
                                                                             </Badge>
+                                                                            {user?.role === 'admin' && (
+                                                                                <Button
+                                                                                    variant="ghost"
+                                                                                    size="icon"
+                                                                                    className="h-6 w-6 text-destructive hover:text-destructive/90"
+                                                                                    onClick={() => handleRemoveAssignment(jp.id, assignment.contributor_id)}
+                                                                                >
+                                                                                    <XCircle className="h-3 w-3" />
+                                                                                </Button>
+                                                                            )}
                                                                         </div>
                                                                     </div>
                                                                 ))
                                                             ) : (
-                                                                <p className="text-xs text-muted-foreground italic text-center py-2">No tasks in this process</p>
+                                                                <p className="text-xs text-muted-foreground italic text-center py-2">No contributors assigned</p>
                                                             )}
                                                         </div>
                                                     </div>
@@ -346,8 +506,8 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
                                         <p className="text-xs text-muted-foreground">Priority</p>
                                         <Badge variant={
                                             displayJob.priority === 'high' ? 'destructive' :
-                                            displayJob.priority === 'low' ? 'secondary' :
-                                            'default'
+                                                displayJob.priority === 'low' ? 'secondary' :
+                                                    'default'
                                         }>
                                             {displayJob.priority.charAt(0).toUpperCase() + displayJob.priority.slice(1)}
                                         </Badge>

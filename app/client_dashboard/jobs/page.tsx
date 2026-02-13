@@ -1,16 +1,20 @@
 "use client";
 
-import { ClientSidebar } from "@/components/layout/ClientSidebar";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { Loader2, Briefcase, Building2, Calendar, Clock, ArrowRight, AlertCircle, CheckCircle2 } from "lucide-react";
-import { ClientJobDetailsDialog } from "@/components/jobs/ClientJobDetailsDialog";
+import { Loader2, Briefcase, Building2, Calendar, Clock, ChevronRight, Search, FileText, MessageSquare, History, User, Users, CheckCircle2, Circle, AlertTriangle } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Search } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useJobsRealtime, useJobProcessesRealtime, useCommentsRealtime, useTimeEntriesRealtime } from "@/hooks/use-realtime-subscription";
+import { cn } from "@/lib/utils";
+import { getJobProcessDisplayName } from "@/lib/process-display";
+import { toast } from "sonner";
 
 interface Job {
     id: string;
@@ -23,13 +27,59 @@ interface Job {
     priority?: string;
 }
 
+interface JobProcess {
+    id: string;
+    job_id: string;
+    status: string;
+    is_revision?: boolean;
+    revision_number?: number | null;
+    process?: {
+        id: string;
+        name: string;
+        description?: string;
+        sequence_number: number;
+    };
+    assignments?: Array<{
+        id: string;
+        contributor_id: string;
+        status: string;
+        priority?: string;
+        description?: string;
+        start_date?: string;
+        end_date?: string;
+        contributor?: {
+            id: string;
+            full_name?: string;
+            email?: string;
+        };
+    }>;
+}
+
+interface Comment {
+    id: string;
+    content?: string;
+    comment_text?: string;
+    created_at: string;
+    user_id: string;
+    user_name?: string;
+}
+
 export default function ClientJobsPage() {
     const { user, loading: authLoading } = useAuth();
     const [jobs, setJobs] = useState<Job[]>([]);
     const [loading, setLoading] = useState(true);
     const [selectedJob, setSelectedJob] = useState<Job | null>(null);
-    const [showDetailsDialog, setShowDetailsDialog] = useState(false);
+    const [jobProcesses, setJobProcesses] = useState<JobProcess[]>([]);
+    const [loadingProcesses, setLoadingProcesses] = useState(false);
+    const [selectedProcess, setSelectedProcess] = useState<JobProcess | null>(null);
     const [searchQuery, setSearchQuery] = useState("");
+    const [comments, setComments] = useState<Comment[]>([]);
+    const [loadingComments, setLoadingComments] = useState(false);
+    const [newComment, setNewComment] = useState("");
+    const [sendingComment, setSendingComment] = useState(false);
+    const [timeEntries, setTimeEntries] = useState<any[]>([]);
+    const [loadingTimeEntries, setLoadingTimeEntries] = useState(false);
+    const [viewMode, setViewMode] = useState<'details' | 'time-logs'>('details');
 
     useEffect(() => {
         if (!authLoading && user) {
@@ -37,7 +87,7 @@ export default function ClientJobsPage() {
         }
     }, [user, authLoading]);
 
-    const fetchJobs = async () => {
+    const fetchJobs = useCallback(async () => {
         if (!user) return;
 
         try {
@@ -52,15 +102,164 @@ export default function ClientJobsPage() {
         } finally {
             setLoading(false);
         }
+    }, [user]);
+
+    const fetchJobProcesses = useCallback(async (jobId: string) => {
+        setLoadingProcesses(true);
+        try {
+            const response = await fetch(`/api/job-processes?job_id=${jobId}`);
+            const data = await response.json();
+
+            if (data.success) {
+                setJobProcesses(data.data || []);
+            }
+        } catch (error) {
+            console.error('Error fetching job processes:', error);
+            toast.error("Failed to load processes");
+        } finally {
+            setLoadingProcesses(false);
+        }
+    }, []);
+
+    const fetchComments = useCallback(async (processId: string) => {
+        setLoadingComments(true);
+        try {
+            const res = await fetch(`/api/comments?job_process_id=${processId}`, {
+                credentials: 'include',
+            });
+            const data = await res.json();
+            if (data.success) {
+                setComments(data.data || []);
+            } else {
+                console.error('Error fetching comments:', data.error);
+                toast.error(data.error || "Failed to load comments");
+            }
+        } catch (error) {
+            console.error('Error fetching comments:', error);
+            toast.error("Failed to load comments");
+        } finally {
+            setLoadingComments(false);
+        }
+    }, []);
+
+    const fetchTimeEntries = useCallback(async (processId: string) => {
+        setLoadingTimeEntries(true);
+        try {
+            const res = await fetch(`/api/time-entries?job_process_id=${processId}`);
+            const data = await res.json();
+            if (data.success) {
+                setTimeEntries(data.data || []);
+            }
+        } catch (error) {
+            console.error('Error fetching time entries:', error);
+        } finally {
+            setLoadingTimeEntries(false);
+        }
+    }, []);
+
+    // Real-time subscriptions
+    useJobsRealtime(fetchJobs, !!user);
+    useJobProcessesRealtime(() => {
+        if (selectedJob?.id) {
+            fetchJobProcesses(selectedJob.id);
+        }
+    }, !!selectedJob?.id);
+
+    const handleCommentsUpdate = useCallback(() => {
+        if (selectedProcess?.id) {
+            fetchComments(selectedProcess.id);
+        }
+    }, [selectedProcess?.id, fetchComments]);
+
+    const handleTimeEntriesUpdate = useCallback(() => {
+        if (selectedProcess?.id && viewMode === 'time-logs') {
+            fetchTimeEntries(selectedProcess.id);
+        }
+    }, [selectedProcess?.id, viewMode, fetchTimeEntries]);
+
+    useCommentsRealtime(handleCommentsUpdate, selectedProcess?.id, !!selectedProcess?.id);
+    useTimeEntriesRealtime(handleTimeEntriesUpdate, !!user);
+
+    // Fetch processes when job is selected
+    useEffect(() => {
+        if (selectedJob?.id) {
+            fetchJobProcesses(selectedJob.id);
+            setSelectedProcess(null); // Reset selected process
+        }
+    }, [selectedJob?.id, fetchJobProcesses]);
+
+    // Fetch comments when process is selected
+    useEffect(() => {
+        if (selectedProcess?.id) {
+            fetchComments(selectedProcess.id);
+            setViewMode('details');
+        }
+    }, [selectedProcess?.id, fetchComments]);
+
+    // Fetch time entries when switching to time-logs view
+    useEffect(() => {
+        if (viewMode === 'time-logs' && selectedProcess?.id) {
+            fetchTimeEntries(selectedProcess.id);
+        }
+    }, [viewMode, selectedProcess?.id, fetchTimeEntries]);
+
+    const handleSendComment = async () => {
+        if (!newComment.trim() || !selectedProcess || !user?.id) return;
+        
+        setSendingComment(true);
+        try {
+            const res = await fetch('/api/comments', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'x-user-id': user.id
+                },
+                credentials: 'include',
+                body: JSON.stringify({
+                    job_process_id: selectedProcess.id,
+                    comment_text: newComment
+                })
+            });
+            
+            const data = await res.json();
+            if (data.success) {
+                setNewComment("");
+                toast.success("Comment added");
+                // Refresh comments from server to ensure consistency
+                if (selectedProcess?.id) {
+                    await fetchComments(selectedProcess.id);
+                }
+            } else {
+                console.error('Comment API error:', data.error);
+                toast.error(data.error || "Failed to send comment");
+            }
+        } catch (error) {
+            console.error('Error sending comment:', error);
+            toast.error("Failed to send comment");
+        } finally {
+            setSendingComment(false);
+        }
     };
 
     const getStatusColor = (status: string) => {
         switch (status) {
             case 'completed': return 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-400 dark:border-green-800';
             case 'active': return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800';
+            case 'in_progress': return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800';
             case 'on_hold': return 'bg-yellow-50 text-yellow-700 border-yellow-200 dark:bg-yellow-900/20 dark:text-yellow-400 dark:border-yellow-800';
             case 'cancelled': return 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800';
             default: return 'bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-800/50 dark:text-gray-400 dark:border-gray-700';
+        }
+    };
+
+    const getStatusIcon = (status: string) => {
+        switch (status) {
+            case 'completed':
+                return <CheckCircle2 className="h-4 w-4 text-green-500" />;
+            case 'in_progress':
+                return <Circle className="h-4 w-4 text-blue-500 fill-blue-200" />;
+            default:
+                return <Circle className="h-4 w-4 text-gray-400" />;
         }
     };
 
@@ -68,303 +267,528 @@ export default function ClientJobsPage() {
         if (!dateString) return "Not set";
         return new Date(dateString).toLocaleDateString('en-US', { 
             month: 'short', 
-            day: 'numeric', 
-            year: 'numeric' 
+            day: 'numeric',
+            year: 'numeric'
+        });
+    };
+
+    const formatDateTime = (dateString?: string) => {
+        if (!dateString) return "Not set";
+        return new Date(dateString).toLocaleString('en-US', { 
+            month: 'short', 
+            day: 'numeric',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
         });
     };
 
     const filteredJobs = jobs.filter(job => 
         job.job_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (job.job_number && job.job_number.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (job.description && job.description.toLowerCase().includes(searchQuery.toLowerCase()))
+        (job.job_number && job.job_number.toLowerCase().includes(searchQuery.toLowerCase()))
     );
 
-    const activeJobs = filteredJobs.filter(j => j.status === 'active');
-    const completedJobs = filteredJobs.filter(j => j.status === 'completed');
-    const otherJobs = filteredJobs.filter(j => j.status !== 'active' && j.status !== 'completed');
+    const selectedAssignment = selectedProcess?.assignments?.[0] || null;
 
     return (
-        <div className="flex h-screen">
-            <ClientSidebar />
-
-            <div className="flex-1 flex flex-col overflow-hidden">
-                {/* Header */}
-                <header className="border-b bg-card sticky top-0 z-10">
-                    <div className="flex items-center justify-between px-6 py-4">
-                        <div>
-                            <h1 className="text-3xl font-bold">My Projects</h1>
-                            <p className="text-sm text-muted-foreground mt-1">
-                                View and track all your projects ({jobs.length} total)
-                            </p>
-                        </div>
-                        <ThemeToggle />
-                    </div>
-                </header>
-
-                {/* Main Content */}
-                <div className="flex-1 overflow-y-auto bg-muted/20">
-                    <div className="p-6 max-w-7xl mx-auto space-y-6">
-                        {/* Search */}
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder="Search projects by name, number, or description..."
-                                className="pl-10 h-12"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                            />
-                        </div>
-
-                        {/* Summary Stats */}
-                        <div className="grid grid-cols-3 gap-4">
-                            <Card className="p-4 border-2 border-blue-200 dark:border-blue-800">
-                                <div className="text-2xl font-bold text-blue-600 dark:text-blue-400 mb-1">
-                                    {activeJobs.length}
-                                </div>
-                                <div className="text-sm font-medium text-muted-foreground">Active Projects</div>
-                            </Card>
-                            <Card className="p-4 border-2 border-green-200 dark:border-green-800">
-                                <div className="text-2xl font-bold text-green-600 dark:text-green-400 mb-1">
-                                    {completedJobs.length}
-                                </div>
-                                <div className="text-sm font-medium text-muted-foreground">Completed</div>
-                            </Card>
-                            <Card className="p-4 border-2">
-                                <div className="text-2xl font-bold mb-1">
-                                    {filteredJobs.length}
-                                </div>
-                                <div className="text-sm font-medium text-muted-foreground">Total Projects</div>
-                            </Card>
-                        </div>
-
-                        {loading ? (
-                            <div className="flex items-center justify-center py-16">
-                                <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
-                            </div>
-                        ) : filteredJobs.length === 0 ? (
-                            <div className="text-center py-16">
-                                <Briefcase className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
-                                <p className="text-lg font-medium text-muted-foreground mb-2">No projects found</p>
-                                <p className="text-sm text-muted-foreground">
-                                    {searchQuery ? "Try adjusting your search" : "You don't have any projects yet"}
-                                </p>
-                            </div>
-                        ) : (
-                            <div className="space-y-6">
-                                {/* Active Jobs - Most Prominent */}
-                                {activeJobs.length > 0 && (
-                                    <div>
-                                        <div className="flex items-center gap-2 mb-4">
-                                            <div className="h-1 w-8 bg-blue-600 rounded"></div>
-                                            <h2 className="text-xl font-bold">Active Projects</h2>
-                                            <Badge variant="outline" className="ml-2">{activeJobs.length}</Badge>
-                                        </div>
-                                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                                            {activeJobs.map((job) => (
-                                                <Card
-                                                    key={job.id}
-                                                    className="border-2 hover:border-primary/50 hover:shadow-lg cursor-pointer transition-all bg-card group"
-                                                    onClick={() => {
-                                                        setSelectedJob(job);
-                                                        setShowDetailsDialog(true);
-                                                    }}
-                                                >
-                                                    <CardContent className="p-6">
-                                                        <div className="space-y-4">
-                                                            {/* Job Header */}
-                                                            <div className="flex items-start justify-between gap-3">
-                                                                <div className="flex-1 min-w-0">
-                                                                    <div className="flex items-center gap-2 mb-2">
-                                                                        <Building2 className="h-5 w-5 text-primary flex-shrink-0" />
-                                                                        <h3 className="text-lg font-bold text-foreground truncate group-hover:text-primary transition-colors">
-                                                                            {job.job_name}
-                                                                        </h3>
-                                                                    </div>
-                                                                    {job.job_number && (
-                                                                        <p className="text-xs font-mono text-muted-foreground mb-2 bg-muted px-2 py-1 rounded inline-block">
-                                                                            {job.job_number}
-                                                                        </p>
-                                                                    )}
-                                                                </div>
-                                                                <Badge 
-                                                                    variant="outline" 
-                                                                    className={`text-xs font-medium capitalize flex-shrink-0 ${getStatusColor(job.status)}`}
-                                                                >
-                                                                    {job.status.replace('_', ' ')}
-                                                                </Badge>
-                                                            </div>
-
-                                                            {/* Description */}
-                                                            {job.description && (
-                                                                <p className="text-sm text-muted-foreground line-clamp-2">
-                                                                    {job.description}
-                                                                </p>
-                                                            )}
-
-                                                            {/* Dates - Prominent */}
-                                                            <div className="space-y-2 pt-3 border-t">
-                                                                <div className="flex items-center gap-3 text-sm">
-                                                                    <Calendar className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                                                                    <div className="flex-1 min-w-0">
-                                                                        <span className="text-xs text-muted-foreground block mb-0.5">Start Date</span>
-                                                                        <span className="font-semibold text-foreground">{formatDate(job.start_date)}</span>
-                                                                    </div>
-                                                                </div>
-                                                                <div className="flex items-center gap-3 text-sm">
-                                                                    <Calendar className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                                                                    <div className="flex-1 min-w-0">
-                                                                        <span className="text-xs text-muted-foreground block mb-0.5">End Date</span>
-                                                                        <span className="font-semibold text-foreground">{formatDate(job.end_date)}</span>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-
-                                                            {/* View Details */}
-                                                            <Button 
-                                                                variant="outline" 
-                                                                className="w-full mt-4 group-hover:bg-primary group-hover:text-primary-foreground transition-colors"
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    setSelectedJob(job);
-                                                                    setShowDetailsDialog(true);
-                                                                }}
-                                                            >
-                                                                View Full Details
-                                                                <ArrowRight className="h-4 w-4 ml-2" />
-                                                            </Button>
-                                                        </div>
-                                                    </CardContent>
-                                                </Card>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Completed Jobs */}
-                                {completedJobs.length > 0 && (
-                                    <div>
-                                        <div className="flex items-center gap-2 mb-4">
-                                            <div className="h-1 w-8 bg-green-600 rounded"></div>
-                                            <h2 className="text-xl font-bold">Completed Projects</h2>
-                                            <Badge variant="outline" className="ml-2">{completedJobs.length}</Badge>
-                                        </div>
-                                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                                            {completedJobs.map((job) => (
-                                                <Card
-                                                    key={job.id}
-                                                    className="border-2 border-muted bg-muted/30 hover:border-primary/30 hover:shadow-md cursor-pointer transition-all group"
-                                                    onClick={() => {
-                                                        setSelectedJob(job);
-                                                        setShowDetailsDialog(true);
-                                                    }}
-                                                >
-                                                    <CardContent className="p-6">
-                                                        <div className="space-y-3">
-                                                            <div className="flex items-start justify-between gap-3">
-                                                                <div className="flex-1 min-w-0">
-                                                                    <div className="flex items-center gap-2 mb-2">
-                                                                        <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0" />
-                                                                        <h3 className="text-base font-bold text-foreground truncate line-through opacity-70">
-                                                                            {job.job_name}
-                                                                        </h3>
-                                                                    </div>
-                                                                    {job.job_number && (
-                                                                        <p className="text-xs font-mono text-muted-foreground">{job.job_number}</p>
-                                                                    )}
-                                                                </div>
-                                                                <Badge variant="outline" className={getStatusColor(job.status)}>
-                                                                    Completed
-                                                                </Badge>
-                                                            </div>
-                                                            <Button 
-                                                                variant="ghost" 
-                                                                size="sm"
-                                                                className="w-full"
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    setSelectedJob(job);
-                                                                    setShowDetailsDialog(true);
-                                                                }}
-                                                            >
-                                                                View Details
-                                                            </Button>
-                                                        </div>
-                                                    </CardContent>
-                                                </Card>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Other Status Jobs */}
-                                {otherJobs.length > 0 && (
-                                    <div>
-                                        <div className="flex items-center gap-2 mb-4">
-                                            <div className="h-1 w-8 bg-muted-foreground rounded"></div>
-                                            <h2 className="text-xl font-bold">Other Projects</h2>
-                                            <Badge variant="outline" className="ml-2">{otherJobs.length}</Badge>
-                                        </div>
-                                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                                            {otherJobs.map((job) => (
-                                                <Card
-                                                    key={job.id}
-                                                    className="border-2 hover:border-primary/30 hover:shadow-md cursor-pointer transition-all group"
-                                                    onClick={() => {
-                                                        setSelectedJob(job);
-                                                        setShowDetailsDialog(true);
-                                                    }}
-                                                >
-                                                    <CardContent className="p-6">
-                                                        <div className="space-y-3">
-                                                            <div className="flex items-start justify-between gap-3">
-                                                                <div className="flex-1 min-w-0">
-                                                                    <div className="flex items-center gap-2 mb-2">
-                                                                        <Building2 className="h-5 w-5 text-muted-foreground flex-shrink-0" />
-                                                                        <h3 className="text-base font-bold text-foreground truncate">
-                                                                            {job.job_name}
-                                                                        </h3>
-                                                                    </div>
-                                                                    {job.job_number && (
-                                                                        <p className="text-xs font-mono text-muted-foreground">{job.job_number}</p>
-                                                                    )}
-                                                                </div>
-                                                                <Badge variant="outline" className={getStatusColor(job.status)}>
-                                                                    {job.status.replace('_', ' ')}
-                                                                </Badge>
-                                                            </div>
-                                                            <Button 
-                                                                variant="ghost" 
-                                                                size="sm"
-                                                                className="w-full"
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    setSelectedJob(job);
-                                                                    setShowDetailsDialog(true);
-                                                                }}
-                                                            >
-                                                                View Details
-                                                            </Button>
-                                                        </div>
-                                                    </CardContent>
-                                                </Card>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        )}
+        <div className="flex h-[calc(100vh-4rem)]">
+            {/* First Sidebar - Jobs List */}
+            <div className="w-80 border-r bg-card flex flex-col">
+                <div className="p-4 border-b">
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            placeholder="Search jobs..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="pl-9 h-9"
+                        />
                     </div>
                 </div>
+
+                <ScrollArea className="flex-1">
+                    {loading ? (
+                        <div className="flex items-center justify-center py-12">
+                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                        </div>
+                    ) : filteredJobs.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+                            <Briefcase className="h-10 w-10 text-muted-foreground/30 mb-3" />
+                            <p className="text-sm text-muted-foreground">No jobs found</p>
+                        </div>
+                    ) : (
+                        <div className="p-2">
+                            {filteredJobs.map((job) => {
+                                const isSelected = selectedJob?.id === job.id;
+                                return (
+                                    <div
+                                        key={job.id}
+                                        onClick={() => setSelectedJob(job)}
+                                        className={cn(
+                                            "p-3 rounded-lg cursor-pointer transition-all mb-1 border",
+                                            isSelected 
+                                                ? "bg-primary/10 border-primary" 
+                                                : "hover:bg-muted/50 border-transparent"
+                                        )}
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <Building2 className="h-5 w-5 text-primary flex-shrink-0" />
+                                            <div className="flex-1 min-w-0">
+                                                <p className="font-medium text-sm truncate">
+                                                    {job.job_name}
+                                                </p>
+                                                {job.job_number && (
+                                                    <p className="text-xs text-muted-foreground truncate mt-0.5">
+                                                        {job.job_number}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <Badge variant="outline" className={cn("text-xs", getStatusColor(job.status))}>
+                                                {job.status.replace('_', ' ')}
+                                            </Badge>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </ScrollArea>
             </div>
 
-            <ClientJobDetailsDialog
-                open={showDetailsDialog}
-                onClose={() => {
-                    setShowDetailsDialog(false);
-                    setSelectedJob(null);
-                }}
-                job={selectedJob}
-            />
+            {/* Second Sidebar - Processes List */}
+            {selectedJob && (
+                <div className="w-80 border-r bg-card flex flex-col">
+                    <div className="p-4 border-b">
+                        <h2 className="font-semibold text-sm">Processes</h2>
+                        <p className="text-xs text-muted-foreground mt-1">{selectedJob.job_name}</p>
+                    </div>
+
+                    <ScrollArea className="flex-1">
+                        {loadingProcesses ? (
+                            <div className="flex items-center justify-center py-12">
+                                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                            </div>
+                        ) : jobProcesses.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+                                <FileText className="h-10 w-10 text-muted-foreground/30 mb-3" />
+                                <p className="text-sm text-muted-foreground">No processes found</p>
+                            </div>
+                        ) : (
+                            <div className="p-2">
+                                {jobProcesses
+                                    .sort((a, b) => (a.process?.sequence_number || 0) - (b.process?.sequence_number || 0))
+                                    .map((process) => {
+                                        const assignment = process.assignments?.[0];
+                                        const isSelected = selectedProcess?.id === process.id;
+                                        
+                                        return (
+                                            <div
+                                                key={process.id}
+                                                onClick={() => setSelectedProcess(process)}
+                                                className={cn(
+                                                    "p-3 rounded-lg cursor-pointer transition-all mb-1 border",
+                                                    isSelected 
+                                                        ? "bg-muted border-border" 
+                                                        : "hover:bg-muted/50 border-transparent"
+                                                )}
+                                            >
+                                                <div className="flex items-center gap-3">
+                                                    <div>
+                                                        {getStatusIcon(assignment?.status || process.status || 'pending')}
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className="font-medium text-sm truncate">
+                                                            {getJobProcessDisplayName(process.process?.name ?? 'Process', { isRevision: process.is_revision, revisionNumber: process.revision_number })}
+                                                        </p>
+                                                        {assignment?.contributor && (
+                                                            <p className="text-xs text-muted-foreground truncate mt-0.5">
+                                                                {assignment.contributor.full_name || assignment.contributor.email}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                            </div>
+                        )}
+                    </ScrollArea>
+                </div>
+            )}
+
+            {/* Main Panel - Process Details */}
+            <div className="flex-1 flex flex-col bg-background">
+                {selectedProcess ? (
+                    <>
+                        {/* Process Header */}
+                        <div className="p-6 border-b">
+                            <div className="flex items-start justify-between">
+                                <div className="flex-1">
+                                    <div className="flex items-center gap-3 mb-2">
+                                        <h1 className="text-2xl font-bold">{getJobProcessDisplayName(selectedProcess.process?.name ?? 'Process', { isRevision: selectedProcess.is_revision, revisionNumber: selectedProcess.revision_number })}</h1>
+                                        <Badge variant={selectedAssignment?.status === 'completed' ? 'default' : 'outline'}>
+                                            {selectedAssignment?.status?.replace('_', ' ') || selectedProcess.status?.replace('_', ' ') || 'pending'}
+                                        </Badge>
+                                    </div>
+                                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                                        <span className="flex items-center gap-1">
+                                            <Briefcase className="h-4 w-4" />
+                                            {selectedJob?.job_name}
+                                        </span>
+                                        {selectedJob?.job_number && (
+                                            <span className="text-xs bg-muted px-2 py-0.5 rounded">
+                                                {selectedJob.job_number}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Process Content */}
+                        <ScrollArea className="flex-1">
+                            <div className="p-6 space-y-6">
+                                {/* Assignment Info */}
+                                {selectedAssignment && (
+                                    <div className="bg-muted/30 rounded-lg p-4 space-y-3">
+                                        <h3 className="font-semibold text-sm mb-3">Assignment Details</h3>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <span className="text-xs text-muted-foreground">Assigned To:</span>
+                                                <p className="font-medium flex items-center gap-2 mt-1">
+                                                    <User className="h-4 w-4" />
+                                                    {selectedAssignment.contributor?.full_name || selectedAssignment.contributor?.email || 'N/A'}
+                                                </p>
+                                            </div>
+                                            <div>
+                                                <span className="text-xs text-muted-foreground">Priority:</span>
+                                                <p className="font-medium mt-1">
+                                                    <Badge variant="outline" className="capitalize">
+                                                        {selectedAssignment.priority || 'medium'}
+                                                    </Badge>
+                                                </p>
+                                            </div>
+                                            <div>
+                                                <span className="text-xs text-muted-foreground">Start Date:</span>
+                                                <p className="font-medium flex items-center gap-2 mt-1">
+                                                    <Calendar className="h-4 w-4" />
+                                                    {formatDate(selectedAssignment.start_date)}
+                                                </p>
+                                            </div>
+                                            <div>
+                                                <span className="text-xs text-muted-foreground">End Date:</span>
+                                                <p className="font-medium flex items-center gap-2 mt-1">
+                                                    <Calendar className="h-4 w-4" />
+                                                    {formatDate(selectedAssignment.end_date)}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        {selectedAssignment.description && (
+                                            <div className="pt-3 border-t">
+                                                <span className="text-xs text-muted-foreground">Description:</span>
+                                                <p className="text-sm mt-1">{selectedAssignment.description}</p>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {/* Process Description */}
+                                {selectedProcess.process?.description && (
+                                    <div className="bg-muted/30 rounded-lg p-4">
+                                        <h3 className="font-semibold text-sm mb-2">Process Description</h3>
+                                        <p className="text-sm text-muted-foreground">{selectedProcess.process.description}</p>
+                                    </div>
+                                )}
+
+                                <Separator />
+
+                                {/* Toggle between Comments and Time Logs */}
+                                <div>
+                                    <div className="flex items-center gap-1 mb-4 border-b">
+                                        <button
+                                            onClick={() => setViewMode('details')}
+                                            className={cn(
+                                                "flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-[1px]",
+                                                viewMode === 'details'
+                                                    ? "border-primary text-primary"
+                                                    : "border-transparent text-muted-foreground hover:text-foreground"
+                                            )}
+                                        >
+                                            <MessageSquare className="h-4 w-4" /> Comments
+                                            <Badge variant="secondary" className="ml-1">{comments.length}</Badge>
+                                        </button>
+                                        <button
+                                            onClick={() => setViewMode('time-logs')}
+                                            className={cn(
+                                                "flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-[1px]",
+                                                viewMode === 'time-logs'
+                                                    ? "border-primary text-primary"
+                                                    : "border-transparent text-muted-foreground hover:text-foreground"
+                                            )}
+                                        >
+                                            <History className="h-4 w-4" /> Time Logs
+                                            <Badge variant="secondary" className="ml-1">{timeEntries.length}</Badge>
+                                        </button>
+                                    </div>
+
+                                    {viewMode === 'details' && (
+                                        <div className="space-y-6">
+                                            {/* Comments List */}
+                                            <div className="space-y-4">
+                                                {loadingComments ? (
+                                                    <div className="flex items-center justify-center py-8">
+                                                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                                                    </div>
+                                                ) : comments.length === 0 ? (
+                                                    <div className="text-center py-8 text-muted-foreground">
+                                                        <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                                                        <p className="text-sm">No comments yet</p>
+                                                        <p className="text-xs mt-1">Be the first to leave a comment</p>
+                                                    </div>
+                                                ) : (
+                                                    comments.map((comment) => {
+                                                        const commentDate = new Date(comment.created_at);
+                                                        const formattedDate = commentDate.toLocaleDateString('en-US', { 
+                                                            month: 'short', 
+                                                            day: 'numeric',
+                                                            year: commentDate.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined
+                                                        });
+                                                        const formattedTime = commentDate.toLocaleTimeString('en-US', { 
+                                                            hour: 'numeric', 
+                                                            minute: '2-digit',
+                                                            hour12: true
+                                                        });
+                                                        const initials = (comment.user_name || 'U')
+                                                            .split(' ')
+                                                            .map(n => n[0])
+                                                            .join('')
+                                                            .toUpperCase()
+                                                            .slice(0, 2);
+
+                                                        return (
+                                                            <div key={comment.id} className="flex gap-3 group">
+                                                                <Avatar className="h-10 w-10 border-2 border-background shadow-sm">
+                                                                    <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+                                                                        {initials}
+                                                                    </AvatarFallback>
+                                                                </Avatar>
+                                                                <div className="flex-1 min-w-0">
+                                                                    <div className="flex items-center gap-2 mb-1">
+                                                                        <span className="font-semibold text-sm text-foreground">
+                                                                            {comment.user_name || 'Anonymous'}
+                                                                        </span>
+                                                                        <span className="text-xs text-muted-foreground">
+                                                                            {formattedDate} at {formattedTime.toLowerCase()}
+                                                                        </span>
+                                                                    </div>
+                                                                    <div className="bg-muted/50 rounded-lg px-4 py-2.5 border border-border/50">
+                                                                        <p className="text-sm text-foreground whitespace-pre-wrap break-words">
+                                                                            {comment.comment_text || comment.content}
+                                                                        </p>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })
+                                                )}
+                                            </div>
+
+                                            {/* Comment Input */}
+                                            <div className="space-y-3 pt-4 border-t">
+                                                <div className="flex gap-3">
+                                                    <Avatar className="h-10 w-10 border-2 border-background shadow-sm">
+                                                        <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+                                                            {(user?.full_name || user?.email || 'U')
+                                                                .split(' ')
+                                                                .map((n: string) => n[0])
+                                                                .join('')
+                                                                .toUpperCase()
+                                                                .slice(0, 2)}
+                                                        </AvatarFallback>
+                                                    </Avatar>
+                                                    <div className="flex-1 space-y-2">
+                                                        <Textarea
+                                                            placeholder="Comment on this process..."
+                                                            value={newComment}
+                                                            onChange={(e) => setNewComment(e.target.value)}
+                                                            rows={3}
+                                                            className="resize-none"
+                                                            onKeyDown={(e) => {
+                                                                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                                                                    handleSendComment();
+                                                                }
+                                                            }}
+                                                        />
+                                                        <div className="flex items-center justify-between">
+                                                            <p className="text-xs text-muted-foreground">
+                                                                Press Ctrl+Enter to send
+                                                            </p>
+                                                            <Button 
+                                                                onClick={handleSendComment}
+                                                                disabled={!newComment.trim() || sendingComment}
+                                                                size="sm"
+                                                                className="gap-2"
+                                                            >
+                                                                {sendingComment ? (
+                                                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                                                ) : (
+                                                                    <MessageSquare className="h-4 w-4" />
+                                                                )}
+                                                                Send Comment
+                                                            </Button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {viewMode === 'time-logs' && (
+                                        <div className="space-y-4">
+                                            {loadingTimeEntries ? (
+                                                <div className="flex items-center justify-center py-8">
+                                                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                                                </div>
+                                            ) : timeEntries.length === 0 ? (
+                                                <div className="text-center py-8 text-muted-foreground">
+                                                    <Clock className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                                                    <p className="text-sm">No time entries yet</p>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    {/* Total Cost Summary */}
+                                                    {(() => {
+                                                        const totalCost = timeEntries.reduce((sum, entry) => {
+                                                            // Calculate duration from start/end times if duration_minutes is not available
+                                                            let durationMinutes = entry.duration_minutes || 0;
+                                                            if (!durationMinutes && entry.start_time && entry.end_time) {
+                                                                const start = new Date(entry.start_time);
+                                                                const end = new Date(entry.end_time);
+                                                                durationMinutes = Math.floor((end.getTime() - start.getTime()) / (1000 * 60));
+                                                            }
+                                                            const hourlyRate = entry.employee?.hourly_rate || 0;
+                                                            if (hourlyRate && durationMinutes) {
+                                                                return sum + ((durationMinutes / 60) * hourlyRate);
+                                                            }
+                                                            return sum;
+                                                        }, 0);
+                                                        const totalHours = timeEntries.reduce((sum, entry) => {
+                                                            // Calculate duration from start/end times if duration_minutes is not available
+                                                            let durationMinutes = entry.duration_minutes || 0;
+                                                            if (!durationMinutes && entry.start_time && entry.end_time) {
+                                                                const start = new Date(entry.start_time);
+                                                                const end = new Date(entry.end_time);
+                                                                durationMinutes = Math.floor((end.getTime() - start.getTime()) / (1000 * 60));
+                                                            }
+                                                            return sum + (durationMinutes / 60);
+                                                        }, 0);
+
+                                                        return totalCost > 0 ? (
+                                                            <Card className="p-4 bg-primary/5 border-primary/20">
+                                                                <div className="flex items-center justify-between">
+                                                                    <div>
+                                                                        <p className="text-sm font-medium text-muted-foreground">Total Time & Cost</p>
+                                                                        <p className="text-xs text-muted-foreground mt-1">
+                                                                            {totalHours.toFixed(2)} hours worked
+                                                                        </p>
+                                                                    </div>
+                                                                    <div className="text-right">
+                                                                        <p className="text-2xl font-bold text-primary">
+                                                                            ₹{totalCost.toFixed(2)}
+                                                                        </p>
+                                                                        <p className="text-xs text-muted-foreground mt-1">Total Amount</p>
+                                                                    </div>
+                                                                </div>
+                                                            </Card>
+                                                        ) : null;
+                                                    })()}
+                                                    <div className="space-y-3">
+                                                    {timeEntries.map((entry) => {
+                                                        // Calculate duration from start/end times if duration_minutes is not available
+                                                        let durationMinutes = entry.duration_minutes || 0;
+                                                        if (!durationMinutes && entry.start_time && entry.end_time) {
+                                                            const start = new Date(entry.start_time);
+                                                            const end = new Date(entry.end_time);
+                                                            durationMinutes = Math.floor((end.getTime() - start.getTime()) / (1000 * 60));
+                                                        }
+                                                        const hours = Math.floor(durationMinutes / 60);
+                                                        const minutes = durationMinutes % 60;
+                                                        const hourlyRate = entry.employee?.hourly_rate || 0;
+                                                        const cost = hourlyRate && durationMinutes ? (durationMinutes / 60) * hourlyRate : 0;
+                                                        const employeeName = entry.employee?.full_name || 'Unknown';
+
+                                                        return (
+                                                            <Card key={entry.id} className="p-4">
+                                                                <div className="flex items-start justify-between">
+                                                                    <div className="flex-1">
+                                                                        <div className="flex items-center gap-2 mb-2">
+                                                                            <Clock className="h-4 w-4 text-muted-foreground" />
+                                                                            <span className="font-medium text-sm">
+                                                                                {formatDateTime(entry.start_time)} - {entry.end_time ? formatDateTime(entry.end_time) : 'Ongoing'}
+                                                                            </span>
+                                                                        </div>
+                                                                        <div className="flex items-center gap-2 mb-2 text-sm text-muted-foreground">
+                                                                            <User className="h-3 w-3" />
+                                                                            <span>{employeeName}</span>
+                                                                            {hourlyRate > 0 && (
+                                                                                <span className="text-xs">• ₹{hourlyRate.toFixed(2)}/hr</span>
+                                                                            )}
+                                                                        </div>
+                                                                        {entry.notes && (
+                                                                            <p className="text-sm text-muted-foreground mb-2">{entry.notes}</p>
+                                                                        )}
+                                                                        {entry.attachments && entry.attachments.length > 0 && (
+                                                                            <div className="flex flex-wrap gap-2 mt-2">
+                                                                                {entry.attachments.map((att: string, idx: number) => (
+                                                                                    <a
+                                                                                        key={idx}
+                                                                                        href={att}
+                                                                                        target="_blank"
+                                                                                        rel="noopener noreferrer"
+                                                                                        className="text-xs text-primary hover:underline"
+                                                                                    >
+                                                                                        Attachment {idx + 1}
+                                                                                    </a>
+                                                                                ))}
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                    <div className="ml-4 flex flex-col items-end gap-1">
+                                                                        <Badge variant="outline">
+                                                                            {hours > 0 ? `${hours}h ` : ''}{minutes}m
+                                                                        </Badge>
+                                                                        {cost > 0 && (
+                                                                            <Badge variant="default" className="font-semibold">
+                                                                                ₹{cost.toFixed(2)}
+                                                                            </Badge>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            </Card>
+                                                        );
+                                                    })}
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </ScrollArea>
+                    </>
+                ) : (
+                    <div className="flex-1 flex items-center justify-center">
+                        <div className="text-center">
+                            <FileText className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
+                            <h3 className="text-lg font-semibold mb-2">Select a Process</h3>
+                            <p className="text-sm text-muted-foreground">
+                                {selectedJob ? "Choose a process from the list to view details" : "Select a job to view its processes"}
+                            </p>
+                        </div>
+                    </div>
+                )}
+            </div>
         </div>
     );
 }

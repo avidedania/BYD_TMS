@@ -704,7 +704,7 @@ export function TaskDetailsDialog({ open, onClose, task, viewMode = 'admin', onU
                                 ))}
                             </div>
                         ) : (
-                            <p className="text-sm text-muted-foreground">No employees assigned</p>
+                            <p className="text-sm text-muted-foreground">No contributors assigned</p>
                         )}
                         <div className="mt-2">
                             <Button variant="ghost" size="sm" onClick={() => commentsRef.current?.scrollIntoView({ behavior: 'smooth' })} className="pl-0 text-muted-foreground hover:text-primary">

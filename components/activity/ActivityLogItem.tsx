@@ -81,7 +81,7 @@ export function ActivityLogItem({ log }: ActivityLogItemProps) {
                                         by {log.user_name}
                                     </span>
                                     <Badge variant={getUserTypeBadgeVariant()} className="text-xs">
-                                        {log.user_type}
+                                        {log.user_type === 'employee' ? 'contributor' : log.user_type}
                                     </Badge>
                                 </div>
                             </div>

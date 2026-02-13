@@ -4,9 +4,10 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import { Pencil, Trash2, X, Check } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 
 interface Comment {
     id: string;
@@ -27,6 +28,7 @@ interface CommentItemProps {
 
 export function CommentItem({ comment, currentUserId, onEdit, onDelete }: CommentItemProps) {
     const { toast } = useToast();
+    const { user } = useAuth();
     const [isEditing, setIsEditing] = useState(false);
     const [editText, setEditText] = useState(comment.comment_text);
     const [loading, setLoading] = useState(false);
@@ -46,9 +48,19 @@ export function CommentItem({ comment, currentUserId, onEdit, onDelete }: Commen
         setLoading(true);
 
         try {
+            const headers: HeadersInit = { 
+                "Content-Type": "application/json",
+            };
+            
+            // Add user ID header for custom auth
+            if (user?.id) {
+                headers['x-user-id'] = user.id;
+            }
+
             const response = await fetch(`/api/comments/${comment.id}`, {
                 method: "PUT",
-                headers: { "Content-Type": "application/json" },
+                headers,
+                credentials: 'include',
                 body: JSON.stringify({ comment_text: editText }),
             });
 
@@ -85,8 +97,17 @@ export function CommentItem({ comment, currentUserId, onEdit, onDelete }: Commen
         setLoading(true);
 
         try {
+            const headers: HeadersInit = {};
+            
+            // Add user ID header for custom auth
+            if (user?.id) {
+                headers['x-user-id'] = user.id;
+            }
+
             const response = await fetch(`/api/comments/${comment.id}`, {
                 method: "DELETE",
+                headers,
+                credentials: 'include',
             });
 
             const data = await response.json();
@@ -135,30 +156,40 @@ export function CommentItem({ comment, currentUserId, onEdit, onDelete }: Commen
         }
     };
 
-    return (
-        <div className="flex gap-3 p-4 rounded-lg border bg-card">
-            {/* Avatar */}
-            <div className="flex-shrink-0">
-                <div className="h-10 w-10 rounded-full bg-primary flex items-center justify-center">
-                    <span className="text-sm font-medium text-primary-foreground">
-                        {getInitials(comment.user_name)}
-                    </span>
-                </div>
-            </div>
+    const commentDate = new Date(comment.created_at);
+    const formattedDate = commentDate.toLocaleDateString('en-US', { 
+        month: 'short', 
+        day: 'numeric',
+        year: commentDate.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined
+    });
+    const formattedTime = commentDate.toLocaleTimeString('en-US', { 
+        hour: 'numeric', 
+        minute: '2-digit',
+        hour12: true
+    });
 
-            {/* Content */}
+    return (
+        <div className="flex gap-3 group">
+            <Avatar className="h-10 w-10 border-2 border-background shadow-sm flex-shrink-0">
+                <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+                    {getInitials(comment.user_name)}
+                </AvatarFallback>
+            </Avatar>
+
             <div className="flex-1 min-w-0">
                 {/* Header */}
                 <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium text-sm">{comment.user_name}</span>
+                    <span className="font-semibold text-sm text-foreground">
+                        {comment.user_name}
+                    </span>
                     <Badge variant={getBadgeVariant(comment.user_type)} className="text-xs">
                         {comment.user_type}
                     </Badge>
                     <span className="text-xs text-muted-foreground">
-                        {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}
+                        {formattedDate} at {formattedTime.toLowerCase()}
                     </span>
                     {comment.created_at !== comment.updated_at && (
-                        <span className="text-xs text-muted-foreground">(edited)</span>
+                        <span className="text-xs text-muted-foreground italic">(edited)</span>
                     )}
                 </div>
 
@@ -169,7 +200,7 @@ export function CommentItem({ comment, currentUserId, onEdit, onDelete }: Commen
                             value={editText}
                             onChange={(e) => setEditText(e.target.value)}
                             disabled={loading}
-                            className="min-h-[60px]"
+                            className="min-h-[80px] resize-none"
                         />
                         <div className="flex gap-2">
                             <Button
@@ -195,17 +226,22 @@ export function CommentItem({ comment, currentUserId, onEdit, onDelete }: Commen
                         </div>
                     </div>
                 ) : (
-                    <p className="text-sm whitespace-pre-wrap">{comment.comment_text}</p>
+                    <div className="bg-muted/50 rounded-lg px-4 py-2.5 border border-border/50">
+                        <p className="text-sm text-foreground whitespace-pre-wrap break-words">
+                            {comment.comment_text}
+                        </p>
+                    </div>
                 )}
 
                 {/* Actions */}
                 {isOwner && !isEditing && (
-                    <div className="flex gap-2 mt-2">
+                    <div className="flex gap-2 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
                         <Button
                             size="sm"
                             variant="ghost"
                             onClick={() => setIsEditing(true)}
                             disabled={loading}
+                            className="h-7 text-xs"
                         >
                             <Pencil className="h-3 w-3 mr-1" />
                             Edit
@@ -215,6 +251,7 @@ export function CommentItem({ comment, currentUserId, onEdit, onDelete }: Commen
                             variant="ghost"
                             onClick={handleDelete}
                             disabled={loading}
+                            className="h-7 text-xs text-destructive hover:text-destructive"
                         >
                             <Trash2 className="h-3 w-3 mr-1" />
                             Delete

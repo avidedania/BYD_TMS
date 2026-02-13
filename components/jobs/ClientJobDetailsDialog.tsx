@@ -198,7 +198,11 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
                                 <CardContent>
                                     <div className="space-y-4">
                                         {displayJob.job_processes
-                                            .sort((a: any, b: any) => a.process_lookup.sequence_number - b.process_lookup.sequence_number)
+                                            .sort((a: any, b: any) => {
+                                                const seqA = a.process_lookup?.sequence_number ?? a.process?.sequence_number ?? 0;
+                                                const seqB = b.process_lookup?.sequence_number ?? b.process?.sequence_number ?? 0;
+                                                return seqA - seqB;
+                                            })
                                             .map((jp: any, index: number, arr: any[]) => {
                                                 const processTasks = displayJob.tasks?.filter((t: any) => t.process_id === jp.id) || [];
                                                 const completedTasks = processTasks.filter((t: any) => t.status === 'completed').length;
@@ -225,10 +229,10 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
                                                                             )}
                                                                         </div>
                                                                         <div className="flex-1">
-                                                                            <CardTitle className="text-lg">{jp.process_lookup.name}</CardTitle>
-                                                                            {jp.process_lookup.description && (
+                                                                            <CardTitle className="text-lg">{jp.process_lookup?.name || jp.process?.name || 'Process'}</CardTitle>
+                                                                            {(jp.process_lookup?.description || jp.process?.description) && (
                                                                                 <p className="text-xs text-muted-foreground mt-1">
-                                                                                    {jp.process_lookup.description}
+                                                                                    {jp.process_lookup?.description || jp.process?.description}
                                                                                 </p>
                                                                             )}
                                                                         </div>

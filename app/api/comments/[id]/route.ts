@@ -20,21 +20,49 @@ export async function PUT(
             );
         }
 
-        // Get current user
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) {
+        // Get current user - try Supabase Auth first, then fallback to header
+        let userId: string | null = null;
+        const { data: { user }, error: userError } = await supabase.auth.getUser();
+        
+        if (user) {
+            userId = user.id;
+        } else {
+            // Fallback: try to get user ID from header (for custom auth)
+            const userIdHeader = request.headers.get("x-user-id");
+            if (userIdHeader) {
+                userId = userIdHeader;
+            }
+        }
+
+        if (!userId) {
             return NextResponse.json(
                 { success: false, error: "Unauthorized" },
                 { status: 401 }
             );
         }
 
+        // Use service role client if we don't have a Supabase session (for custom auth)
+        let dbClient = supabase;
+        if (!user) {
+            const { createClient: createServiceClient } = require('@supabase/supabase-js');
+            dbClient = createServiceClient(
+                process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                process.env.SUPABASE_SERVICE_ROLE_KEY!,
+                {
+                    auth: {
+                        autoRefreshToken: false,
+                        persistSession: false
+                    }
+                }
+            );
+        }
+
         // Update comment (RLS will ensure user owns it)
-        const { data, error } = await supabase
+        const { data, error } = await dbClient
             .from("comments")
             .update({ comment_text: comment_text.trim() })
             .eq("id", id)
-            .eq("user_id", user.id) // Extra check for ownership
+            .eq("user_id", userId) // Extra check for ownership
             .select()
             .single();
 
@@ -72,21 +100,49 @@ export async function DELETE(
         const supabase = await createClient();
         const { id } = params;
 
-        // Get current user
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) {
+        // Get current user - try Supabase Auth first, then fallback to header
+        let userId: string | null = null;
+        const { data: { user }, error: userError } = await supabase.auth.getUser();
+        
+        if (user) {
+            userId = user.id;
+        } else {
+            // Fallback: try to get user ID from header (for custom auth)
+            const userIdHeader = request.headers.get("x-user-id");
+            if (userIdHeader) {
+                userId = userIdHeader;
+            }
+        }
+
+        if (!userId) {
             return NextResponse.json(
                 { success: false, error: "Unauthorized" },
                 { status: 401 }
             );
         }
 
+        // Use service role client if we don't have a Supabase session (for custom auth)
+        let dbClient = supabase;
+        if (!user) {
+            const { createClient: createServiceClient } = require('@supabase/supabase-js');
+            dbClient = createServiceClient(
+                process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                process.env.SUPABASE_SERVICE_ROLE_KEY!,
+                {
+                    auth: {
+                        autoRefreshToken: false,
+                        persistSession: false
+                    }
+                }
+            );
+        }
+
         // Delete comment (RLS will ensure user owns it)
-        const { error } = await supabase
+        const { error } = await dbClient
             .from("comments")
             .delete()
             .eq("id", id)
-            .eq("user_id", user.id); // Extra check for ownership
+            .eq("user_id", userId); // Extra check for ownership
 
         if (error) {
             console.error("Error deleting comment:", error);

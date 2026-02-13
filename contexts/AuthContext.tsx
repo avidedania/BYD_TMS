@@ -7,16 +7,17 @@ interface User {
     id: string;
     email: string;
     full_name: string;
-    role: 'admin' | 'employee' | 'client';
+    role: 'admin' | 'contributor' | 'client';
     company_name?: string; // For clients
-    department?: string; // For employees
+    department?: string; // For contributors
 }
 
 interface AuthContextType {
     user: User | null;
     loading: boolean;
-    login: (email: string, role: 'admin' | 'employee' | 'client') => Promise<void>;
+    login: (email: string, role: 'admin' | 'contributor' | 'client') => Promise<void>;
     logout: () => void;
+    updateUser: (updates: Partial<User>) => void;
     isAuthenticated: boolean;
 }
 
@@ -41,7 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setLoading(false);
     }, []);
 
-    const login = async (email: string, role: 'admin' | 'employee' | 'client') => {
+    const login = async (email: string, role: 'admin' | 'contributor' | 'client') => {
         try {
             const response = await fetch('/api/auth/login', {
                 method: 'POST',
@@ -68,14 +69,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             localStorage.setItem('user', JSON.stringify(userData));
 
             // Store employee_id separately for time tracking
-            if (role === 'employee') {
+            if (role === 'contributor') {
                 localStorage.setItem('employee_id', data.user.id);
             }
 
             // Redirect to appropriate dashboard
             const dashboardRoutes = {
                 admin: '/admin_dashboard',
-                employee: '/employee_dashboard',
+                contributor: '/contributor_dashboard',
                 client: '/client_dashboard',
             };
             router.push(dashboardRoutes[role]);
@@ -92,11 +93,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         router.push('/login');
     };
 
+    const updateUser = (updates: Partial<User>) => {
+        if (user) {
+            const updatedUser = { ...user, ...updates };
+            setUser(updatedUser);
+            localStorage.setItem('user', JSON.stringify(updatedUser));
+        }
+    };
+
     const value: AuthContextType = {
         user,
         loading,
         login,
         logout,
+        updateUser,
         isAuthenticated: !!user,
     };
 

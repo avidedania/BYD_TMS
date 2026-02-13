@@ -7,7 +7,7 @@ import { Loader2 } from 'lucide-react';
 
 interface ProtectedRouteProps {
     children: React.ReactNode;
-    requiredRole?: 'admin' | 'employee' | 'client';
+    requiredRole?: 'admin' | 'contributor' | 'client';
 }
 
 export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) {
@@ -18,14 +18,26 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
         if (!loading) {
             if (!user) {
                 router.push('/login');
-            } else if (requiredRole && user.role !== requiredRole) {
-                // Redirect to their correct dashboard if they try to access wrong one
-                const dashboardRoutes = {
-                    admin: '/admin_dashboard',
-                    employee: '/employee_dashboard',
-                    client: '/client_dashboard',
-                };
-                router.push(dashboardRoutes[user.role]);
+            } else {
+                // Check if user has required role (treating 'employee' as valid for 'contributor')
+                const hasPermission = requiredRole ? (
+                    user.role === requiredRole ||
+                    (requiredRole === 'contributor' && user.role === 'employee')
+                ) : true;
+
+                if (!hasPermission && requiredRole) {
+                    // Redirect to their correct dashboard if they try to access wrong one
+                    const dashboardRoutes: Record<string, string> = {
+                        admin: '/admin_dashboard',
+                        contributor: '/contributor_dashboard',
+                        employee: '/contributor_dashboard', // Fallback for legacy sessions
+                        client: '/client_dashboard',
+                    };
+                    const route = dashboardRoutes[user.role] || '/login';
+                    if (route !== window.location.pathname) {
+                        router.push(route);
+                    }
+                }
             }
         }
     }, [user, loading, requiredRole, router]);
@@ -38,7 +50,14 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
         );
     }
 
-    if (!user || (requiredRole && user.role !== requiredRole)) {
+    const hasPermission = !requiredRole || (
+        user && (
+            user.role === requiredRole ||
+            (requiredRole === 'contributor' && user.role === 'employee')
+        )
+    );
+
+    if (!user || !hasPermission) {
         return null;
     }
 

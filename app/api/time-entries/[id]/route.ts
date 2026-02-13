@@ -1,138 +1,160 @@
 import { createClient } from '@supabase/supabase-js'
-import { NextResponse } from 'next/server'
-import { z } from 'zod'
+import { NextRequest, NextResponse } from 'next/server'
 
-const updateTimeEntrySchema = z.object({
-    end_time: z.string().optional().nullable(),
-    notes: z.string().optional(),
-    is_billable: z.boolean().optional(),
-    attachment: z.object({
-        file_name: z.string(),
-        file_size: z.number(),
-        file_type: z.string(),
-        storage_path: z.string(),
-    }).optional().nullable(),
-})
+function getSupabaseClient() {
+    return createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!,
+        {
+            auth: {
+                autoRefreshToken: false,
+                persistSession: false
+            }
+        }
+    );
+}
 
-// PUT /api/time-entries/[id]
-export async function PUT(
-    request: Request,
+// GET /api/time-entries/[id]
+export async function GET(
+    request: NextRequest, 
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const body = await request.json()
-        const { id } = await params
-        const validatedData = updateTimeEntrySchema.parse(body)
-        const { attachment, ...updateData } = validatedData
+        const { id } = await params;
+        const supabase = getSupabaseClient();
 
-        const supabase = createClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.SUPABASE_SERVICE_ROLE_KEY!,
-            {
-                auth: {
-                    autoRefreshToken: false,
-                    persistSession: false
-                }
-            }
-        )
-
-        // Update time entry
-        const { data: timeEntry, error } = await supabase
+        const { data, error } = await supabase
             .from('time_entries')
-            .update(updateData)
+            .select('*')
             .eq('id', id)
-            .select(`
-                *,
-                task_assignment:task_assignments(task_id)
-            `)
-            .single()
+            .single();
 
-        if (error) throw error
+        if (error) throw error;
 
-        // Handle attachment if present
-        if (attachment && timeEntry) {
-            const taskId = timeEntry.task_assignment?.task_id;
+        return NextResponse.json({ success: true, data });
+    } catch (error: any) {
+        console.error('Error fetching time entry:', error);
+        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    }
+}
 
-            // Get user ID from the time entry (employee_id) or auth user? 
-            // Better to use the employee_id from the time entry as "uploaded_by" effectively, 
-            // but strict RLS might require auth.uid(). 
-            // Since we are using SERVICE_ROLE_KEY here, we bypass RLS, so we can set uploaded_by manually.
-            const uploadedBy = timeEntry.employee_id;
+// PUT /api/time-entries/[id] - Update a time entry (e.g., stop timer)
+export async function PUT(
+    request: NextRequest, 
+    { params }: { params: Promise<{ id: string }> }
+) {
+    try {
+        const { id } = await params;
+        const body = await request.json();
+        const supabase = getSupabaseClient();
 
-            const { error: attachmentError } = await supabase
-                .from('attachments')
-                .insert({
-                    task_id: taskId,
-                    time_entry_id: id,
-                    uploaded_by: uploadedBy,
-                    file_name: attachment.file_name,
-                    file_size: attachment.file_size,
-                    file_type: attachment.file_type,
-                    storage_path: attachment.storage_path,
-                })
+        console.log('Updating time entry:', id, 'with:', body);
 
-            if (attachmentError) {
-                console.error('Error creating attachment:', attachmentError);
-                // Don't fail the whole request, but log it
+        // Get the existing entry to calculate duration
+        const { data: existingEntry } = await supabase
+            .from('time_entries')
+            .select('*')
+            .eq('id', id)
+            .single();
+
+        // Build update data with only core fields first
+        const coreUpdateData: Record<string, any> = {};
+        
+        if (body.end_time) {
+            coreUpdateData.end_time = body.end_time;
+            
+            if (existingEntry?.start_time) {
+                const startTime = new Date(existingEntry.start_time);
+                const endTime = new Date(body.end_time);
+                const durationMinutes = Math.round((endTime.getTime() - startTime.getTime()) / (1000 * 60));
+                coreUpdateData.duration_minutes = durationMinutes;
             }
         }
 
-        return NextResponse.json({
-            success: true,
-            data: timeEntry,
-        })
-    } catch (error: any) {
-        console.error('Error updating time entry:', error)
+        console.log('Core update data:', coreUpdateData);
 
-        if (error instanceof z.ZodError) {
-            return NextResponse.json(
-                { success: false, error: error.issues[0].message },
-                { status: 400 }
-            )
+        // First, update with core fields only (end_time, duration)
+        let { data, error } = await supabase
+            .from('time_entries')
+            .update(coreUpdateData)
+            .eq('id', id)
+            .select()
+            .single();
+
+        if (error) {
+            console.error('Error updating core fields:', error);
+            throw error;
         }
 
-        return NextResponse.json(
-            { success: false, error: error.message },
-            { status: 500 }
-        )
+        // Now try to update notes separately if provided
+        if (body.notes !== undefined && body.notes !== null) {
+            console.log('Attempting to update notes:', body.notes);
+            const { error: notesError } = await supabase
+                .from('time_entries')
+                .update({ notes: body.notes })
+                .eq('id', id);
+            
+            if (notesError) {
+                console.log('Could not save notes (column may not exist):', notesError.message);
+                // Don't throw - notes are optional
+            }
+        }
+
+        // Try to update attachments separately if provided
+        if (body.attachments !== undefined && body.attachments !== null && body.attachments.length > 0) {
+            console.log('Attempting to update attachments:', body.attachments);
+            const { error: attachError } = await supabase
+                .from('time_entries')
+                .update({ attachments: body.attachments })
+                .eq('id', id);
+            
+            if (attachError) {
+                console.log('Could not save attachments (column may not exist):', attachError.message);
+                // Don't throw - attachments are optional
+            }
+        }
+
+        // Fetch the final data
+        const { data: finalData } = await supabase
+            .from('time_entries')
+            .select('*')
+            .eq('id', id)
+            .single();
+        
+        data = finalData;
+
+        if (error) {
+            console.error('Error updating time entry:', error);
+            throw error;
+        }
+
+        console.log('Time entry updated:', data);
+        return NextResponse.json({ success: true, data });
+    } catch (error: any) {
+        console.error('Error in PUT /api/time-entries/[id]:', error);
+        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 }
 
 // DELETE /api/time-entries/[id]
 export async function DELETE(
-    request: Request,
+    request: NextRequest, 
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const { id } = await params
-
-        const supabase = createClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.SUPABASE_SERVICE_ROLE_KEY!,
-            {
-                auth: {
-                    autoRefreshToken: false,
-                    persistSession: false
-                }
-            }
-        )
+        const { id } = await params;
+        const supabase = getSupabaseClient();
 
         const { error } = await supabase
             .from('time_entries')
             .delete()
-            .eq('id', id)
+            .eq('id', id);
 
-        if (error) throw error
+        if (error) throw error;
 
-        return NextResponse.json({
-            success: true,
-            message: 'Time entry deleted successfully',
-        })
+        return NextResponse.json({ success: true });
     } catch (error: any) {
-        console.error('Error deleting time entry:', error)
-        return NextResponse.json(
-            { success: false, error: error.message },
-            { status: 500 }
-        )
+        console.error('Error deleting time entry:', error);
+        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 }

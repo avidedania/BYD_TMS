@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 const loginSchema = z.object({
     email: z.string().email('Invalid email address'),
-    role: z.enum(['admin', 'employee', 'client']),
+    role: z.enum(['admin', 'contributor', 'client']),
 });
 
 export async function POST(request: Request) {
@@ -29,17 +29,16 @@ export async function POST(request: Request) {
         let error = null;
 
         if (role === 'admin') {
-            // For admin, we'll check employees table with a specific admin flag or email
-            // For now, we'll just check if email exists in employees table
+            // Check admins table for admin users
             const { data, error: queryError } = await supabase
-                .from('employees')
-                .select('id, email, full_name, department')
+                .from('admins')
+                .select('id, email, full_name')
                 .eq('email', email)
                 .single();
 
             user = data;
             error = queryError;
-        } else if (role === 'employee') {
+        } else if (role === 'contributor') {
             const { data, error: queryError } = await supabase
                 .from('employees')
                 .select('id, email, full_name, department')

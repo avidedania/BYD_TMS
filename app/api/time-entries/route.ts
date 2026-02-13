@@ -1,15 +1,15 @@
+
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
 const createTimeEntrySchema = z.object({
-    task_assignment_id: z.string().uuid('Invalid task assignment ID'),
+    job_process_assignment_id: z.string().uuid('Invalid assignment ID').optional().nullable(),
+
     employee_id: z.string().uuid('Invalid employee ID'),
     start_time: z.string(),
     end_time: z.string().optional().nullable(),
     notes: z.string().optional(),
-    process_id: z.string().uuid().optional().nullable(),
-    subtask_id: z.string().uuid().optional().nullable(), // Support subtask-level time tracking
     is_billable: z.boolean().default(true),
 })
 
@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url)
         const employee_id = searchParams.get('employee_id') || ''
-        const task_id = searchParams.get('task_id') || ''
+        const job_process_id = searchParams.get('job_process_id') || ''
         const date_from = searchParams.get('date_from') || ''
         const date_to = searchParams.get('date_to') || ''
         const active_only = searchParams.get('active_only') === 'true'
@@ -38,13 +38,17 @@ export async function GET(request: Request) {
             .from('time_entries')
             .select(`
         *,
-        employee:employees(id, full_name),
-        process:processes(id, name),
-        subtask:subtasks(id, title, is_completed),
-        task_assignment:task_assignments(
+        employee:employees(id, full_name, hourly_rate),
+        job_process_assignment:job_process_assignments(
           id,
-          task_id,
-          task:tasks(id, task_name, job:jobs(id, job_name, client:clients(id, company_name)))
+          status,
+          job_process:job_processes(
+            id,
+            is_revision,
+            revision_number,
+            process:processes(name),
+            job:jobs(id, job_name, client:clients(company_name))
+          )
         )
       `)
             .order('start_time', { ascending: false })
@@ -65,28 +69,23 @@ export async function GET(request: Request) {
             query = query.lte('start_time', date_to)
         }
 
-        // Filter by task_id - easier to do this in JS if relation filtering is tricky, 
-        // but let's try to filter via the relation first or just filter in memory for now 
-        // as Supabase filtering on deep relations can be complex. 
-        // However, we can use the inner join approach if we want.
-        // For simplicity and to avoid complex RLS/Join issues, we'll fetch then filter if task_id is present
-        // OR better: we first find assignment IDs for this task.
-
         const { data: timeEntries, error } = await query
 
         if (error) throw error
 
-        let filteredEntries = timeEntries;
-        if (task_id && timeEntries) {
-            filteredEntries = timeEntries.filter((entry: any) =>
-                entry.task_assignment?.task?.id === task_id
+        let filteredEntries = timeEntries || [];
+
+        // Filter by job_process_id if needed (via nested relation)
+        if (job_process_id) {
+            filteredEntries = filteredEntries.filter((entry: any) =>
+                entry.job_process_assignment?.job_process?.id === job_process_id
             );
         }
 
         return NextResponse.json({
             success: true,
             data: filteredEntries,
-            total: filteredEntries?.length || 0
+            total: filteredEntries.length
         })
     } catch (error: any) {
         console.error('Error fetching time entries:', error)
@@ -102,39 +101,37 @@ export async function POST(request: Request) {
     try {
         const body = await request.json();
 
-        // Handle manual entry which might send task_id instead of task_assignment_id
-        if (body.is_manual_entry && body.task_id) {
+        // Handle manual entry which might send job_process_id instead of assignment_id
+        if (body.is_manual_entry && body.job_process_id) {
             const supabase = createClient(
                 process.env.NEXT_PUBLIC_SUPABASE_URL!,
                 process.env.SUPABASE_SERVICE_ROLE_KEY!
             );
 
             // Find or create assignment
+            // We need to find the assignment for this user (contributor) and this process
             let { data: assignment } = await supabase
-                .from('task_assignments')
+                .from('job_process_assignments')
                 .select('id')
-                .eq('task_id', body.task_id)
-                .eq('assigned_to', body.employee_id) // Using proper column name now
+                .eq('job_process_id', body.job_process_id)
+                .eq('contributor_id', body.employee_id)
                 .single();
 
             if (!assignment) {
-                const { data: newAssignment, error: createError } = await supabase
-                    .from('task_assignments')
-                    .insert({
-                        task_id: body.task_id,
-                        assigned_to: body.employee_id,
-                        assigned_at: new Date().toISOString(),
-                    })
-                    .select('id')
-                    .single();
-
-                if (createError) throw createError;
-                assignment = newAssignment;
+                // If checking direct assignment fails, maybe try to create one or fail?
+                // Contributors usually have assignments created by Admin or upon claiming.
+                // But for time tracking, if they are tracking time, they must be assigned.
+                // If not assigned, we can't track against assignment.
+                // We'll throw error if no assignment found.
+                return NextResponse.json(
+                    { success: false, error: "No assignment found for this process. You must be assigned to track time." },
+                    { status: 400 }
+                )
             }
 
-            body.task_assignment_id = assignment.id;
-            delete body.task_id;
-            delete body.is_manual_entry; // Cleanup before validation/insert
+            body.job_process_assignment_id = assignment.id;
+            delete body.job_process_id;
+            delete body.is_manual_entry;
         }
 
         const validatedData = createTimeEntrySchema.parse(body)
@@ -156,11 +153,14 @@ export async function POST(request: Request) {
             .select(`
                 *,
                 employee:employees(id, full_name),
-                process:processes(id, name),
-                task_assignment:task_assignments(
+                job_process_assignment:job_process_assignments(
+                  id,
+                  status,
+                  job_process:job_processes(
                     id,
-                    task_id,
-                    task:tasks(id, task_name, job:jobs(id, job_name, client:clients(company_name)))
+                    process:processes(name),
+                    job:jobs(id, job_name, client:clients(company_name))
+                  )
                 )
             `)
             .single()
@@ -185,5 +185,32 @@ export async function POST(request: Request) {
             { success: false, error: error.message },
             { status: 500 }
         )
+    }
+}
+
+// PUT /api/time-entries/[id]
+export async function PUT(request: Request, { params }: { params: { id: string } }) {
+    // Basic implementation for stopping timer (updating end_time)
+    try {
+        const { id } = params;
+        const body = await request.json();
+
+        const supabase = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY!
+        );
+
+        const { data, error } = await supabase
+            .from('time_entries')
+            .update(body)
+            .eq('id', id)
+            .select()
+            .single();
+
+        if (error) throw error;
+
+        return NextResponse.json({ success: true, data });
+    } catch (error: any) {
+        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 }

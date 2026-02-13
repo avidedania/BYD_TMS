@@ -44,7 +44,7 @@ export function EmployeeDetailsDialog({ open, onClose, employee }: EmployeeDetai
                 <DialogHeader>
                     <DialogTitle className="text-2xl">{employee.full_name}</DialogTitle>
                     <DialogDescription>
-                        Complete employee profile and information
+                        Complete contributor profile and information
                     </DialogDescription>
                 </DialogHeader>
 
@@ -121,7 +121,7 @@ export function EmployeeDetailsDialog({ open, onClose, employee }: EmployeeDetai
                     {/* Employee ID */}
                     <Separator />
                     <div>
-                        <p className="text-sm font-medium text-muted-foreground mb-2">Employee ID</p>
+                        <p className="text-sm font-medium text-muted-foreground mb-2">Contributor ID</p>
                         <p className="text-xs font-mono text-muted-foreground">{employee.id}</p>
                     </div>
                 </div>

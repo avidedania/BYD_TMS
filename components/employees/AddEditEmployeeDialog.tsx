@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ interface Employee {
     full_name: string;
     phone?: string;
     department: string;
+    hourly_rate?: number;
     is_active: boolean;
 }
 
@@ -40,8 +41,32 @@ export function AddEditEmployeeDialog({
         full_name: employee?.full_name || "",
         phone: employee?.phone || "",
         department: employee?.department || "",
+        hourly_rate: employee?.hourly_rate || "",
         is_active: employee?.is_active ?? true,
     });
+
+    // Update form data when employee prop changes (for edit mode)
+    useEffect(() => {
+        if (employee) {
+            setFormData({
+                email: employee.email || "",
+                full_name: employee.full_name || "",
+                phone: employee.phone || "",
+                department: employee.department || "",
+                hourly_rate: employee.hourly_rate || "",
+                is_active: employee.is_active ?? true,
+            });
+        } else {
+            setFormData({
+                email: "",
+                full_name: "",
+                phone: "",
+                department: "",
+                hourly_rate: "",
+                is_active: true,
+            });
+        }
+    }, [employee]);
 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
@@ -69,7 +94,7 @@ export function AddEditEmployeeDialog({
             const data = await response.json();
 
             if (!data.success) {
-                throw new Error(data.error || "Failed to save employee");
+                throw new Error(data.error || "Failed to save contributor");
             }
 
             if (!isEdit && data.password) {
@@ -79,7 +104,7 @@ export function AddEditEmployeeDialog({
                 // Close dialog and refresh list
                 toast({
                     title: "Success",
-                    description: `Employee ${isEdit ? "updated" : "created"} successfully`,
+                    description: `Contributor ${isEdit ? "updated" : "created"} successfully`,
                 });
                 onSuccess();
                 handleClose();
@@ -131,6 +156,7 @@ export function AddEditEmployeeDialog({
             full_name: "",
             phone: "",
             department: "",
+            hourly_rate: "",
             is_active: true,
         });
         setError("");
@@ -151,7 +177,7 @@ export function AddEditEmployeeDialog({
             <Dialog open={open} onOpenChange={handleClose}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>{isEdit ? "Password Reset Successful" : "Employee Created Successfully"}</DialogTitle>
+                        <DialogTitle>{isEdit ? "Password Reset Successful" : "Contributor Created Successfully"}</DialogTitle>
                         <DialogDescription>
                             Save this password - it won't be shown again
                         </DialogDescription>
@@ -181,7 +207,7 @@ export function AddEditEmployeeDialog({
                                 </Button>
                             </div>
                             <p className="text-xs text-muted-foreground mt-1">
-                                The employee should change this password after first login
+                                The contributor should change this password after first login
                             </p>
                         </div>
                     </div>
@@ -205,11 +231,11 @@ export function AddEditEmployeeDialog({
         <Dialog open={open} onOpenChange={handleClose}>
             <DialogContent className="max-w-md">
                 <DialogHeader>
-                    <DialogTitle>{isEdit ? "Edit Employee" : "Add New Employee"}</DialogTitle>
+                    <DialogTitle>{isEdit ? "Edit Contributor" : "Add New Contributor"}</DialogTitle>
                     <DialogDescription>
                         {isEdit
-                            ? "Update employee information"
-                            : "Create a new employee account"}
+                            ? "Update contributor information"
+                            : "Create a new contributor account"}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -265,6 +291,23 @@ export function AddEditEmployeeDialog({
                         />
                     </div>
 
+                    <div className="space-y-2">
+                        <Label htmlFor="hourly_rate">Hourly Rate (Rupees per hour) *</Label>
+                        <Input
+                            id="hourly_rate"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={formData.hourly_rate}
+                            onChange={(e) => setFormData({ ...formData, hourly_rate: e.target.value })}
+                            placeholder="45.00"
+                            required
+                            disabled={loading}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            Enter the hourly rate in rupees (e.g., 45.00)
+                        </p>
+                    </div>
 
                     {isEdit && (
                         <div className="space-y-2">
@@ -279,7 +322,7 @@ export function AddEditEmployeeDialog({
                                 Reset Password
                             </Button>
                             <p className="text-xs text-muted-foreground">
-                                Generate a new password for this employee
+                                Generate a new password for this contributor
                             </p>
                         </div>
                     )}

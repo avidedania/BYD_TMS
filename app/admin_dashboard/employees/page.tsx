@@ -119,23 +119,23 @@ export default function EmployeesPage() {
         <div className="p-8 space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold">Employees</h1>
-                    <p className="text-muted-foreground">Manage your employee accounts</p>
+                    <h1 className="text-3xl font-bold">Contributors</h1>
+                    <p className="text-muted-foreground">Manage your contributor accounts</p>
                 </div>
                 <div className="flex gap-2">
                     <ExportButton data={employees} entityType="employees" />
                     <Button onClick={() => setIsAddDialogOpen(true)}>
                         <Plus className="mr-2 h-4 w-4" />
-                        Add Employee
+                        Add Contributor
                     </Button>
                 </div>
             </div>
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Employee List</CardTitle>
+                    <CardTitle>Contributor List</CardTitle>
                     <CardDescription>
-                        Search and filter employees
+                        Search and filter contributors
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -184,14 +184,14 @@ export default function EmployeesPage() {
                         </div>
                     ) : employees.length === 0 ? (
                         <div className="text-center py-12">
-                            <p className="text-muted-foreground">No employees found</p>
+                            <p className="text-muted-foreground">No contributors found</p>
                             <Button
                                 variant="outline"
                                 className="mt-4"
                                 onClick={() => setIsAddDialogOpen(true)}
                             >
                                 <Plus className="mr-2 h-4 w-4" />
-                                Add First Employee
+                                Add First Contributor
                             </Button>
                         </div>
                     ) : (
@@ -283,8 +283,8 @@ export default function EmployeesPage() {
                     setSelectedEmployee(null);
                 }}
                 onConfirm={handleDelete}
-                title="Delete Employee?"
-                message="Are you sure you want to delete this employee? This action cannot be undone."
+                title="Delete Contributor?"
+                message="Are you sure you want to delete this contributor? This action cannot be undone."
                 itemName={selectedEmployee?.full_name}
             />
 
