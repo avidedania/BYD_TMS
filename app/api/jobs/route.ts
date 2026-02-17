@@ -25,6 +25,8 @@ export async function GET(request: Request) {
         const client_id = searchParams.get('client_id') || ''
         const status = searchParams.get('status') || ''
         const priority = searchParams.get('priority') || ''
+        const includeProcesses = searchParams.get('include_processes') === 'true'
+        const includeAssignments = searchParams.get('include_assignments') === 'true'
 
         const supabase = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -38,9 +40,10 @@ export async function GET(request: Request) {
         )
 
         const page = parseInt(searchParams.get('page') || '1')
-        const limit = parseInt(searchParams.get('limit') || '20')
+        const limit = parseInt(searchParams.get('limit') || '100')
         const offset = (page - 1) * limit
 
+        // First, fetch jobs with client info
         let query = supabase
             .from('jobs')
             .select(`
@@ -68,11 +71,137 @@ export async function GET(request: Request) {
 
         const { data: jobs, error, count } = await query
 
-        if (error) throw error
+        if (error) {
+            console.error('Error fetching jobs:', error)
+            throw error
+        }
+
+        console.log('Fetched jobs:', jobs?.length)
+
+        // If we need to include processes, fetch them separately
+        let enrichedJobs = jobs || []
+        
+        if (includeProcesses && jobs && jobs.length > 0) {
+            const jobIds = jobs.map((j: any) => j.id)
+            
+            // Fetch all job_processes for these jobs
+            const { data: allJobProcesses, error: jpError } = await supabase
+                .from('job_processes')
+                .select('*')
+                .in('job_id', jobIds)
+            
+            if (jpError) {
+                console.error('Error fetching job_processes:', jpError)
+            }
+            
+            console.log('Fetched job_processes:', allJobProcesses?.length)
+            
+            // Get all unique process IDs
+            const processIds = new Set<string>()
+            ;(allJobProcesses || []).forEach((jp: any) => {
+                const pid = jp.process_id || jp.process_lookup_id
+                if (pid) processIds.add(pid)
+            })
+            
+            // Fetch all processes at once
+            let processMap: Record<string, any> = {}
+            if (processIds.size > 0) {
+                const { data: processes } = await supabase
+                    .from('processes')
+                    .select('id, name, sequence_number, description')
+                    .in('id', Array.from(processIds))
+                
+                if (processes) {
+                    processes.forEach((p: any) => {
+                        processMap[p.id] = p
+                    })
+                }
+                console.log('Fetched processes:', processes?.length)
+            }
+            
+            // If including assignments, fetch them
+            let assignmentsByJobProcess: Record<string, any[]> = {}
+            let contributorMap: Record<string, any> = {}
+            
+            if (includeAssignments && allJobProcesses && allJobProcesses.length > 0) {
+                const jpIds = allJobProcesses.map((jp: any) => jp.id)
+                
+                const { data: allAssignments, error: assignError } = await supabase
+                    .from('job_process_assignments')
+                    .select('*')
+                    .in('job_process_id', jpIds)
+                
+                if (assignError) {
+                    console.error('Error fetching assignments:', assignError)
+                }
+                
+                console.log('Fetched assignments:', allAssignments?.length)
+                
+                // Group assignments by job_process_id
+                ;(allAssignments || []).forEach((a: any) => {
+                    if (!assignmentsByJobProcess[a.job_process_id]) {
+                        assignmentsByJobProcess[a.job_process_id] = []
+                    }
+                    assignmentsByJobProcess[a.job_process_id].push(a)
+                })
+                
+                // Get contributor details
+                const contributorIds = new Set<string>()
+                ;(allAssignments || []).forEach((a: any) => {
+                    const cid = a.contributor_id || a.employee_id
+                    if (cid) contributorIds.add(cid)
+                })
+                
+                if (contributorIds.size > 0) {
+                    const { data: contributors } = await supabase
+                        .from('employees')
+                        .select('id, full_name, email')
+                        .in('id', Array.from(contributorIds))
+                    
+                    if (contributors) {
+                        contributors.forEach((c: any) => {
+                            contributorMap[c.id] = c
+                        })
+                    }
+                }
+            }
+            
+            // Group job_processes by job_id
+            const jpByJobId: Record<string, any[]> = {}
+            ;(allJobProcesses || []).forEach((jp: any) => {
+                if (!jpByJobId[jp.job_id]) {
+                    jpByJobId[jp.job_id] = []
+                }
+                
+                const processId = jp.process_id || jp.process_lookup_id
+                const enrichedJP = {
+                    ...jp,
+                    process: processMap[processId] || null,
+                    assignments: includeAssignments 
+                        ? (assignmentsByJobProcess[jp.id] || []).map((a: any) => {
+                            const contribId = a.contributor_id || a.employee_id
+                            return {
+                                ...a,
+                                contributor_id: contribId,
+                                contributor: contributorMap[contribId] || null
+                            }
+                        })
+                        : []
+                }
+                
+                jpByJobId[jp.job_id].push(enrichedJP)
+            })
+            
+            // Merge job_processes into jobs
+            enrichedJobs = jobs.map((job: any) => ({
+                ...job,
+                job_processes: jpByJobId[job.id] || []
+            }))
+        }
 
         return NextResponse.json({
             success: true,
-            data: jobs || [],
+            data: enrichedJobs,
             total: count || 0,
             page,
             limit,

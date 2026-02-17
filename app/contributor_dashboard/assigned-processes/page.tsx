@@ -39,7 +39,9 @@ import {
     Timer,
     MoreVertical,
     History,
-    CheckCheck
+    CheckCheck,
+    Layers,
+    Pause
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -47,6 +49,7 @@ import { StopTimerDialog } from "@/components/processes/StopTimerDialog";
 import { SubmitProcessDialog } from "@/components/processes/SubmitProcessDialog";
 import { useJobProcessesRealtime, useCommentsRealtime, useTimeEntriesRealtime } from "@/hooks/use-realtime-subscription";
 import { getJobProcessDisplayName } from "@/lib/process-display";
+// ActiveProcessTabs is now handled at the layout level
 
 interface Assignment {
     id: string;
@@ -98,6 +101,8 @@ export default function AssignedProcessesPage() {
     const { user } = useAuth();
     const searchParams = useSearchParams();
     const selectedId = searchParams.get('selected');
+    const statusParam = searchParams.get('status');
+    const overdueParam = searchParams.get('overdue');
     
     const [processes, setProcesses] = useState<ProcessItem[]>([]);
     const [loading, setLoading] = useState(true);
@@ -107,6 +112,8 @@ export default function AssignedProcessesPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
     const [priorityFilter, setPriorityFilter] = useState("all");
+    const [jobFilter, setJobFilter] = useState("all");
+    const [overdueFilter, setOverdueFilter] = useState(false);
     
     // Comments
     const [comments, setComments] = useState<Comment[]>([]);
@@ -114,11 +121,15 @@ export default function AssignedProcessesPage() {
     const [loadingComments, setLoadingComments] = useState(false);
     const [sendingComment, setSendingComment] = useState(false);
     
-    // Timer
-    const [activeTimer, setActiveTimer] = useState<string | null>(null);
-    const [timerStartTime, setTimerStartTime] = useState<Date | null>(null);
-    const [elapsedTime, setElapsedTime] = useState(0);
+    // Timer - Support for multiple active timers
+    const [activeTimers, setActiveTimers] = useState<any[]>([]);
     const [timerLoading, setTimerLoading] = useState(false);
+    
+    // Legacy single timer support (for currently selected process)
+    const activeTimer = activeTimers.find(t => 
+        t.job_process_assignment?.job_process?.id === selectedProcess?.id
+    )?.id || null;
+    const [elapsedTime, setElapsedTime] = useState(0);
     
     // Dialogs
     const [stopTimerDialogOpen, setStopTimerDialogOpen] = useState(false);
@@ -131,6 +142,18 @@ export default function AssignedProcessesPage() {
     const [timeEntries, setTimeEntries] = useState<any[]>([]);
     const [loadingTimeEntries, setLoadingTimeEntries] = useState(false);
 
+    // Apply filters from URL params on mount
+    useEffect(() => {
+        if (statusParam) {
+            setStatusFilter(statusParam);
+        }
+        if (overdueParam === 'true') {
+            setOverdueFilter(true);
+            // If overdue filter is active, we might want to clear status filter or keep it
+            // For now, we'll keep both filters active
+        }
+    }, [statusParam, overdueParam]);
+
     // Fetch processes and check for active timer
     useEffect(() => {
         if (user?.id) {
@@ -139,20 +162,28 @@ export default function AssignedProcessesPage() {
         }
     }, [user?.id]);
 
-    // Check for active timer on page load
+    // Check for active timers on page load (supports multiple)
     const checkActiveTimer = async () => {
         try {
             const res = await fetch(`/api/time-entries?employee_id=${user?.id}&active_only=true`);
             const data = await res.json();
             if (data.success && data.data?.length > 0) {
-                const active = data.data.find((entry: any) => !entry.end_time);
-                if (active) {
-                    setActiveTimer(active.id);
-                    setTimerStartTime(new Date(active.start_time));
-                    // Calculate elapsed time from start
-                    const elapsed = Math.floor((Date.now() - new Date(active.start_time).getTime()) / 1000);
-                    setElapsedTime(elapsed);
+                // Filter to only entries without end_time (active)
+                const activeEntries = data.data.filter((entry: any) => !entry.end_time);
+                setActiveTimers(activeEntries);
+                
+                // If we have a selected process, find and update elapsed time for its timer
+                if (selectedProcess) {
+                    const matchingTimer = activeEntries.find((entry: any) => 
+                        entry.job_process_assignment?.job_process?.id === selectedProcess.id
+                    );
+                    if (matchingTimer) {
+                        const elapsed = Math.floor((Date.now() - new Date(matchingTimer.start_time).getTime()) / 1000);
+                        setElapsedTime(elapsed);
+                    }
                 }
+            } else {
+                setActiveTimers([]);
             }
         } catch (error) {
             console.error('Error checking active timer:', error);
@@ -169,26 +200,53 @@ export default function AssignedProcessesPage() {
         }
     }, [selectedId, processes]);
 
-    // Timer tick
+    // Timer tick for selected process
     useEffect(() => {
         let interval: NodeJS.Timeout;
-        if (activeTimer && timerStartTime) {
-            interval = setInterval(() => {
-                setElapsedTime(Math.floor((Date.now() - timerStartTime.getTime()) / 1000));
-            }, 1000);
+        if (activeTimer) {
+            const timer = activeTimers.find(t => t.id === activeTimer);
+            if (timer) {
+                interval = setInterval(() => {
+                    const accumulatedSeconds = (timer.accumulated_duration_minutes || 0) * 60;
+                    
+                    // If paused, use accumulated time only
+                    if (timer.paused_at) {
+                        setElapsedTime(accumulatedSeconds);
+                    } else {
+                        // If running, add current session time to accumulated
+                        const start = new Date(timer.start_time).getTime();
+                        const currentSessionSeconds = Math.floor((Date.now() - start) / 1000);
+                        setElapsedTime(accumulatedSeconds + currentSessionSeconds);
+                    }
+                }, 1000);
+            }
+        } else {
+            setElapsedTime(0);
         }
         return () => clearInterval(interval);
-    }, [activeTimer, timerStartTime]);
+    }, [activeTimer, activeTimers, selectedProcess?.id]);
 
-    // Listen for timer stopped events from header
+    // Listen for timer events
     useEffect(() => {
         const handleTimerStopped = () => {
-            setActiveTimer(null);
-            setTimerStartTime(null);
-            setElapsedTime(0);
+            checkActiveTimer(); // Refresh all active timers
         };
+        const handleTimerPaused = () => {
+            checkActiveTimer(); // Refresh all active timers
+        };
+        const handleTimerResumed = () => {
+            checkActiveTimer(); // Refresh all active timers
+        };
+        
         window.addEventListener('timer-stopped', handleTimerStopped);
-        return () => window.removeEventListener('timer-stopped', handleTimerStopped);
+        window.addEventListener('timer-paused', handleTimerPaused);
+        window.addEventListener('timer-resumed', handleTimerResumed);
+        
+        return () => {
+            window.removeEventListener('timer-stopped', handleTimerStopped);
+            window.removeEventListener('timer-paused', handleTimerPaused);
+            window.removeEventListener('timer-resumed', handleTimerResumed);
+        };
     }, []);
 
     const fetchProcesses = async () => {
@@ -328,6 +386,15 @@ export default function AssignedProcessesPage() {
     const handleStartTimer = async () => {
         if (!selectedProcess) return;
         
+        // Check if this process already has an active timer
+        const existingTimer = activeTimers.find(t => 
+            t.job_process_assignment?.job_process?.id === selectedProcess.id
+        );
+        if (existingTimer) {
+            toast.info("Timer is already running for this process");
+            return;
+        }
+        
         setTimerLoading(true);
         try {
             // Get the assignment ID for this user
@@ -352,8 +419,8 @@ export default function AssignedProcessesPage() {
             
             const data = await res.json();
             if (data.success) {
-                setActiveTimer(data.data.id);
-                setTimerStartTime(new Date());
+                // Add to active timers list
+                setActiveTimers(prev => [...prev, data.data]);
                 setElapsedTime(0);
                 toast.success("Timer started");
                 // Notify header to refresh timer
@@ -403,13 +470,69 @@ export default function AssignedProcessesPage() {
         setStopTimerDialogOpen(true);
     };
 
-    const handleTimerStopped = () => {
-        setActiveTimer(null);
-        setTimerStartTime(null);
-        setElapsedTime(0);
-        fetchProcesses(); // Refresh to get updated data
+    const handlePauseTimer = async () => {
+        if (!activeTimer) return;
+        
+        setTimerLoading(true);
+        try {
+            const response = await fetch(`/api/time-entries/${activeTimer}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'pause' }),
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                toast.success("Timer paused");
+                checkActiveTimer(); // Refresh timers
+                window.dispatchEvent(new CustomEvent('timer-paused'));
+            } else {
+                throw new Error(data.error || "Failed to pause timer");
+            }
+        } catch (error: any) {
+            toast.error(error.message || "Failed to pause timer");
+        } finally {
+            setTimerLoading(false);
+        }
     };
 
+    const handleResumeTimer = async () => {
+        if (!activeTimer) return;
+        
+        setTimerLoading(true);
+        try {
+            const response = await fetch(`/api/time-entries/${activeTimer}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'resume' }),
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                toast.success("Timer resumed");
+                checkActiveTimer(); // Refresh timers
+                window.dispatchEvent(new CustomEvent('timer-resumed'));
+            } else {
+                throw new Error(data.error || "Failed to resume timer");
+            }
+        } catch (error: any) {
+            toast.error(error.message || "Failed to resume timer");
+        } finally {
+            setTimerLoading(false);
+        }
+    };
+
+    const handleTimerStopped = (stoppedTimerId?: string) => {
+        // Remove the stopped timer from active timers
+        if (stoppedTimerId) {
+            setActiveTimers(prev => prev.filter(t => t.id !== stoppedTimerId));
+        }
+        setElapsedTime(0);
+        // Notify layout to refresh timers
+        window.dispatchEvent(new CustomEvent('timer-stopped'));
+        fetchProcesses(); // Refresh to get updated data
+    };
+    
     const handleProcessSubmitted = () => {
         fetchProcesses(); // Refresh the list
         // Update selected process status locally
@@ -460,6 +583,20 @@ export default function AssignedProcessesPage() {
         }
     };
 
+    // Get unique jobs for filter dropdown
+    const uniqueJobs = Array.from(
+        new Map(
+            processes
+                .filter(p => p.job?.id)
+                .map(p => [p.job!.id, {
+                    id: p.job!.id,
+                    name: p.job!.job_name || 'Unnamed Job',
+                    number: p.job!.job_number || '',
+                    display: `${p.job!.job_name || 'Unnamed Job'}${p.job!.job_number ? ` (${p.job!.job_number})` : ''}`
+                }])
+        ).values()
+    ).sort((a, b) => a.display.localeCompare(b.display));
+
     // Filter processes
     const filteredProcesses = processes.filter(process => {
         const myAssignment = getMyAssignment(process);
@@ -469,18 +606,28 @@ export default function AssignedProcessesPage() {
         const matchesSearch = 
             (getJobProcessDisplayName(process.process?.name ?? '', { isRevision: process.is_revision, revisionNumber: process.revision_number })).toLowerCase().includes(searchQuery.toLowerCase()) ||
             (process.job?.job_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (process.job?.job_number || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
             (process.job?.client?.company_name || '').toLowerCase().includes(searchQuery.toLowerCase());
         
         const matchesStatus = statusFilter === 'all' || status === statusFilter;
         const matchesPriority = priorityFilter === 'all' || priority === priorityFilter;
+        const matchesJob = jobFilter === 'all' || process.job?.id === jobFilter;
         
-        return matchesSearch && matchesStatus && matchesPriority;
+        // Overdue filter: check if due date has passed and process is not completed
+        const matchesOverdue = !overdueFilter || (
+            process.due_date && 
+            new Date(process.due_date) < new Date() && 
+            status !== 'completed' && 
+            (myAssignment?.progress || 0) < 100
+        );
+        
+        return matchesSearch && matchesStatus && matchesPriority && matchesJob && matchesOverdue;
     });
 
     const selectedAssignment = selectedProcess ? getMyAssignment(selectedProcess) : null;
 
     return (
-        <div className="flex h-[calc(100vh-2rem)] -m-6">
+        <div className="flex -m-6 h-[calc(100vh-2rem)]">
             {/* Process List Sidebar */}
             <div className="w-80 border-r bg-card flex flex-col">
                 {/* Search & Filters Header */}
@@ -494,9 +641,26 @@ export default function AssignedProcessesPage() {
                             className="pl-9 h-9"
                         />
                     </div>
-                    <div className="flex gap-2">
-                        <Select value={statusFilter} onValueChange={setStatusFilter}>
-                            <SelectTrigger className="h-8 text-xs flex-1">
+                    <div className="flex gap-2 flex-wrap">
+                        <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                            <SelectTrigger className="h-8 text-xs flex-1 min-w-[120px]">
+                                <SelectValue placeholder="Priority" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Priority</SelectItem>
+                                <SelectItem value="high">High</SelectItem>
+                                <SelectItem value="medium">Medium</SelectItem>
+                                <SelectItem value="low">Low</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Select value={statusFilter} onValueChange={(value) => {
+                            setStatusFilter(value);
+                            // Clear overdue filter when manually changing status filter
+                            if (overdueFilter) {
+                                setOverdueFilter(false);
+                            }
+                        }}>
+                            <SelectTrigger className="h-8 text-xs flex-1 min-w-[120px]">
                                 <SelectValue placeholder="Status" />
                             </SelectTrigger>
                             <SelectContent>
@@ -506,15 +670,17 @@ export default function AssignedProcessesPage() {
                                 <SelectItem value="completed">Completed</SelectItem>
                             </SelectContent>
                         </Select>
-                        <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-                            <SelectTrigger className="h-8 text-xs flex-1">
-                                <SelectValue placeholder="Priority" />
+                        <Select value={jobFilter} onValueChange={setJobFilter}>
+                            <SelectTrigger className="h-8 text-xs flex-1 min-w-[140px]">
+                                <SelectValue placeholder="Job" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="all">All Priority</SelectItem>
-                                <SelectItem value="high">High</SelectItem>
-                                <SelectItem value="medium">Medium</SelectItem>
-                                <SelectItem value="low">Low</SelectItem>
+                                <SelectItem value="all">All Jobs</SelectItem>
+                                {uniqueJobs.map(job => (
+                                    <SelectItem key={job.id} value={job.id}>
+                                        {job.display}
+                                    </SelectItem>
+                                ))}
                             </SelectContent>
                         </Select>
                     </div>
@@ -536,6 +702,9 @@ export default function AssignedProcessesPage() {
                             {filteredProcesses.map((process) => {
                                 const myAssignment = getMyAssignment(process);
                                 const isSelected = selectedProcess?.id === process.id;
+                                const hasActiveTimer = activeTimers.some(t => 
+                                    t.job_process_assignment?.job_process?.id === process.id
+                                );
                                 
                                 return (
                                     <div
@@ -545,12 +714,20 @@ export default function AssignedProcessesPage() {
                                             "p-3 rounded-lg cursor-pointer transition-all mb-1 border",
                                             isSelected 
                                                 ? "bg-muted border-border" 
-                                                : "hover:bg-muted/50 border-transparent"
+                                                : "hover:bg-muted/50 border-transparent",
+                                            hasActiveTimer && "border-red-300 dark:border-red-800 bg-red-50/50 dark:bg-red-900/10"
                                         )}
                                     >
                                         <div className="flex items-center gap-3">
-                                            <div>
-                                                {getStatusIcon(myAssignment?.status || 'pending')}
+                                            <div className="relative">
+                                                {hasActiveTimer ? (
+                                                    <div className="relative">
+                                                        <Clock className="h-4 w-4 text-red-500" />
+                                                        <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                                                    </div>
+                                                ) : (
+                                                    getStatusIcon(myAssignment?.status || 'pending')
+                                                )}
                                             </div>
                                             <div className="flex-1 min-w-0">
                                                 <p className="font-medium text-sm truncate">
@@ -560,6 +737,12 @@ export default function AssignedProcessesPage() {
                                                     {process.job?.client?.company_name}
                                                 </p>
                                             </div>
+                                            {hasActiveTimer && (
+                                                <Badge variant="destructive" className="text-xs px-1.5 py-0">
+                                                    <Clock className="h-3 w-3 mr-0.5" />
+                                                    Active
+                                                </Badge>
+                                            )}
                                             <ChevronRight className="h-4 w-4 text-muted-foreground" />
                                         </div>
                                     </div>
@@ -611,25 +794,72 @@ export default function AssignedProcessesPage() {
                                             <CheckCircle2 className="h-4 w-4" />
                                             Completed
                                         </Badge>
-                                    ) : activeTimer ? (
-                                        <div className="flex items-center gap-3 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg border border-red-200 dark:border-red-800">
-                                            <div className="text-right">
-                                                <p className="text-xs text-red-600 dark:text-red-400">Recording</p>
-                                                <p className="text-lg font-mono font-bold text-red-700 dark:text-red-300">
-                                                    {formatElapsedTime(elapsedTime)}
-                                                </p>
+                                    ) : activeTimer ? (() => {
+                                        const timer = activeTimers.find(t => t.id === activeTimer);
+                                        const isPaused = timer?.paused_at;
+                                        
+                                        return (
+                                            <div className={cn(
+                                                "flex items-center gap-3 px-4 py-2 rounded-lg border",
+                                                isPaused 
+                                                    ? "bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800"
+                                                    : "bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800"
+                                            )}>
+                                                <div className="text-right">
+                                                    <p className={cn(
+                                                        "text-xs",
+                                                        isPaused 
+                                                            ? "text-blue-600 dark:text-blue-400"
+                                                            : "text-red-600 dark:text-red-400"
+                                                    )}>
+                                                        {isPaused ? "Paused" : "Active"}
+                                                    </p>
+                                                    <p className={cn(
+                                                        "text-lg font-mono font-bold",
+                                                        isPaused 
+                                                            ? "text-blue-700 dark:text-blue-300"
+                                                            : "text-red-700 dark:text-red-300"
+                                                    )}>
+                                                        {formatElapsedTime(elapsedTime)}
+                                                    </p>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    {isPaused ? (
+                                                        <Button 
+                                                            variant="default" 
+                                                            size="sm"
+                                                            onClick={handleResumeTimer}
+                                                            disabled={timerLoading}
+                                                            className="bg-green-600 hover:bg-green-700"
+                                                        >
+                                                            {timerLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                                                            Resume
+                                                        </Button>
+                                                    ) : (
+                                                        <Button 
+                                                            variant="outline" 
+                                                            size="sm"
+                                                            onClick={handlePauseTimer}
+                                                            disabled={timerLoading}
+                                                            className="border-blue-600 text-blue-600 hover:bg-blue-50"
+                                                        >
+                                                            {timerLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Pause className="h-4 w-4" />}
+                                                            Pause
+                                                        </Button>
+                                                    )}
+                                                    <Button 
+                                                        variant="destructive" 
+                                                        size="sm"
+                                                        onClick={handleStopTimer}
+                                                        disabled={timerLoading}
+                                                    >
+                                                        {timerLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}
+                                                        Stop
+                                                    </Button>
+                                                </div>
                                             </div>
-                                            <Button 
-                                                variant="destructive" 
-                                                size="sm"
-                                                onClick={handleStopTimer}
-                                                disabled={timerLoading}
-                                            >
-                                                {timerLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}
-                                                Stop
-                                            </Button>
-                                        </div>
-                                    ) : (
+                                        );
+                                    })() : (
                                         <Button 
                                             onClick={handleStartTimer}
                                             disabled={timerLoading}
@@ -1103,10 +1333,14 @@ export default function AssignedProcessesPage() {
                             
                             {/* Quick Stats */}
                             {processes.length > 0 && (
-                                <div className="grid grid-cols-3 gap-4 pt-6 border-t">
+                                <div className="grid grid-cols-4 gap-4 pt-6 border-t">
                                     <div className="text-center">
                                         <p className="text-2xl font-bold text-primary">{processes.length}</p>
                                         <p className="text-xs text-muted-foreground">Total Assigned</p>
+                                    </div>
+                                    <div className="text-center">
+                                        <p className="text-2xl font-bold text-red-500">{activeTimers.length}</p>
+                                        <p className="text-xs text-muted-foreground">Active Timers</p>
                                     </div>
                                     <div className="text-center">
                                         <p className="text-2xl font-bold text-yellow-600">
@@ -1134,14 +1368,38 @@ export default function AssignedProcessesPage() {
             </div>
 
             {/* Stop Timer Dialog */}
-            {activeTimer && selectedProcess && (
+            {activeTimer && (
                 <StopTimerDialog
                     open={stopTimerDialogOpen}
                     onOpenChange={setStopTimerDialogOpen}
                     timeEntryId={activeTimer}
-                    processName={getJobProcessDisplayName(selectedProcess.process?.name ?? 'Process', { isRevision: selectedProcess.is_revision, revisionNumber: selectedProcess.revision_number })}
-                    elapsedTime={formatElapsedTime(elapsedTime)}
-                    onSuccess={handleTimerStopped}
+                    processName={(() => {
+                        const timer = activeTimers.find(t => t.id === activeTimer);
+                        const jp = timer?.job_process_assignment?.job_process;
+                        return jp ? getJobProcessDisplayName(
+                            jp.process?.name ?? 'Process', 
+                            { isRevision: jp.is_revision, revisionNumber: jp.revision_number }
+                        ) : 'Process';
+                    })()}
+                    elapsedTime={(() => {
+                        const timer = activeTimers.find(t => t.id === activeTimer);
+                        if (!timer) return '00:00:00';
+                        
+                        const accumulatedSeconds = (timer.accumulated_duration_minutes || 0) * 60;
+                        
+                        // If paused, use accumulated time only
+                        if (timer.paused_at) {
+                            return formatElapsedTime(accumulatedSeconds);
+                        } else {
+                            // If running, add current session time to accumulated
+                            const start = new Date(timer.start_time).getTime();
+                            const currentSessionSeconds = Math.floor((Date.now() - start) / 1000);
+                            return formatElapsedTime(accumulatedSeconds + currentSessionSeconds);
+                        }
+                    })()}
+                    onSuccess={() => {
+                        handleTimerStopped(activeTimer);
+                    }}
                 />
             )}
 

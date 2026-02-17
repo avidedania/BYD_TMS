@@ -4,16 +4,17 @@ import { z } from 'zod';
 import { ActivityLogger, getCurrentUserInfo } from '@/lib/activity-logger';
 import { createNotifications } from '@/lib/notifications';
 
-// GET /api/attachments?job_id=...
+// GET /api/attachments?job_id=... or ?job_process_id=...
 export async function GET(request: NextRequest) {
     try {
         const supabase = await createClient();
         const { searchParams } = new URL(request.url);
         const job_id = searchParams.get('job_id');
+        const job_process_id = searchParams.get('job_process_id');
 
-        if (!job_id) {
+        if (!job_id && !job_process_id) {
             return NextResponse.json(
-                { success: false, error: 'job_id is required' },
+                { success: false, error: 'job_id or job_process_id is required' },
                 { status: 400 }
             );
         }
@@ -21,14 +22,21 @@ export async function GET(request: NextRequest) {
         let query = supabase
             .from('attachments')
             .select('*')
-            .order('created_at', { ascending: false })
-            .eq('job_id', job_id);
+            .order('created_at', { ascending: false });
+
+        if (job_id) {
+            query = query.eq('job_id', job_id);
+        }
+        
+        if (job_process_id) {
+            query = query.eq('job_process_id', job_process_id);
+        }
 
         const { data, error } = await query;
 
         if (error) throw error;
 
-        return NextResponse.json({ success: true, data });
+        return NextResponse.json({ success: true, data: data || [] });
     } catch (error: any) {
         console.error('Error fetching attachments:', error);
         return NextResponse.json(

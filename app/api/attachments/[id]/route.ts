@@ -30,7 +30,7 @@ export async function DELETE(
         // For now, let's try with standard client.
         const { error: storageError } = await supabase
             .storage
-            .from('task-attachments')
+            .from('attachments')
             .remove([attachment.storage_path]);
 
         if (storageError) {

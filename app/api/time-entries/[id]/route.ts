@@ -60,14 +60,52 @@ export async function PUT(
         // Build update data with only core fields first
         const coreUpdateData: Record<string, any> = {};
         
+        // Handle pause
+        if (body.action === 'pause') {
+            if (!existingEntry) {
+                throw new Error('Time entry not found');
+            }
+            
+            const now = new Date();
+            const startTime = new Date(existingEntry.start_time);
+            const accumulatedMinutes = existingEntry.accumulated_duration_minutes || 0;
+            
+            // Calculate duration from start_time (or last resume) to now
+            const currentSessionMinutes = Math.round((now.getTime() - startTime.getTime()) / (1000 * 60));
+            
+            // Add current session to accumulated duration
+            coreUpdateData.accumulated_duration_minutes = accumulatedMinutes + currentSessionMinutes;
+            coreUpdateData.paused_at = now.toISOString();
+        }
+        
+        // Handle resume
+        if (body.action === 'resume') {
+            if (!existingEntry) {
+                throw new Error('Time entry not found');
+            }
+            
+            const now = new Date();
+            // Reset start_time to now (so duration calculation continues from this point)
+            coreUpdateData.start_time = now.toISOString();
+            coreUpdateData.paused_at = null;
+        }
+        
         if (body.end_time) {
             coreUpdateData.end_time = body.end_time;
             
             if (existingEntry?.start_time) {
                 const startTime = new Date(existingEntry.start_time);
                 const endTime = new Date(body.end_time);
-                const durationMinutes = Math.round((endTime.getTime() - startTime.getTime()) / (1000 * 60));
-                coreUpdateData.duration_minutes = durationMinutes;
+                const accumulatedMinutes = existingEntry.accumulated_duration_minutes || 0;
+                
+                // If paused, use accumulated duration
+                // If running, calculate: accumulated + (end_time - start_time)
+                if (existingEntry.paused_at) {
+                    coreUpdateData.duration_minutes = accumulatedMinutes;
+                } else {
+                    const currentSessionMinutes = Math.round((endTime.getTime() - startTime.getTime()) / (1000 * 60));
+                    coreUpdateData.duration_minutes = accumulatedMinutes + currentSessionMinutes;
+                }
             }
         }
 

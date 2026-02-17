@@ -19,6 +19,7 @@ import {
     LogOut,
     Settings,
     Clock,
+    Download,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
@@ -72,6 +73,11 @@ const navItems: NavItem[] = [
         title: "Time Tracking",
         href: "/admin_dashboard/time-tracking",
         icon: Clock,
+    },
+    {
+        title: "Bulk Download",
+        href: "/admin_dashboard/bulk-download",
+        icon: Download,
     },
 ];
 

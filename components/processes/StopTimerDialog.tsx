@@ -113,11 +113,6 @@ export function StopTimerDialog({
     };
 
     const handleSubmit = async () => {
-        if (!notes.trim() && files.length === 0) {
-            toast.error("Please add notes or upload at least one attachment");
-            return;
-        }
-
         setLoading(true);
         try {
             // Upload files first if any
@@ -195,20 +190,15 @@ export function StopTimerDialog({
 
                     {/* Notes */}
                     <div className="space-y-2">
-                        <Label>
-                            Work Description
-                            {files.length === 0 && <span className="text-destructive"> *</span>}
-                        </Label>
+                        <Label>Work Description</Label>
                         <Textarea
-                            placeholder="What did you accomplish during this session?"
+                            placeholder="What did you accomplish during this session? (Optional)"
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
                             rows={4}
                         />
                         <p className="text-xs text-muted-foreground">
-                            {files.length > 0 
-                                ? "Notes are optional when attachments are provided"
-                                : "Required if no attachments are uploaded"}
+                            Optional: Add notes about your work for this session
                         </p>
                     </div>
 

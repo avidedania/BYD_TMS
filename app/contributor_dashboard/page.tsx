@@ -11,7 +11,7 @@ import {
     Activity,
     Calendar,
     ArrowUpRight,
-    ArrowDownRight,
+    ArrowRight,
     Loader2
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -189,7 +189,6 @@ export default function ContributorDashboardPage() {
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
                     <p className="text-muted-foreground">Welcome back! Here's your work overview.</p>
                 </div>
                 <Link href="/contributor_dashboard/assigned-processes">
@@ -201,58 +200,71 @@ export default function ContributorDashboardPage() {
             </div>
 
             {/* Stats Cards - Primary Row */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <Card className="border-l-4 border-l-blue-500">
-                    <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-muted-foreground">Total Jobs</p>
-                                <p className="text-3xl font-bold">{stats.totalJobs}</p>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Link href="/contributor_dashboard/assigned-processes">
+                    <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:border-primary/50 group">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Total Jobs</CardTitle>
+                            <Briefcase className="h-4 w-4 text-blue-600 group-hover:scale-110 transition-transform" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <div className="text-2xl font-bold">{stats.totalJobs}</div>
+                                    <p className="text-xs text-muted-foreground mt-1">Active jobs</p>
+                                </div>
+                                <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                             </div>
-                            <div className="h-12 w-12 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-                                <Briefcase className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
+                </Link>
 
-                <Card className="border-l-4 border-l-purple-500">
-                    <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-muted-foreground">Total Processes</p>
-                                <p className="text-3xl font-bold">{stats.totalProcesses}</p>
+                <Link href="/contributor_dashboard/assigned-processes">
+                    <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:border-primary/50 group">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Total Processes</CardTitle>
+                            <Activity className="h-4 w-4 text-purple-600 group-hover:scale-110 transition-transform" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <div className="text-2xl font-bold">{stats.totalProcesses}</div>
+                                    <p className="text-xs text-muted-foreground mt-1">Assigned processes</p>
+                                </div>
+                                <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                             </div>
-                            <div className="h-12 w-12 rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
-                                <Activity className="h-6 w-6 text-purple-600 dark:text-purple-400" />
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
+                </Link>
 
-                <Card className="border-l-4 border-l-green-500">
-                    <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm font-medium text-muted-foreground">Completed</p>
-                                <p className="text-3xl font-bold">{stats.completedProcesses}</p>
+                <Link href="/contributor_dashboard/assigned-processes?status=completed">
+                    <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:border-primary/50 group">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Completed</CardTitle>
+                            <CheckCircle2 className="h-4 w-4 text-green-600 group-hover:scale-110 transition-transform" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <div className="text-2xl font-bold">{stats.completedProcesses}</div>
+                                    <p className="text-xs text-muted-foreground mt-1">Finished tasks</p>
+                                </div>
+                                <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                             </div>
-                            <div className="h-12 w-12 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                                <CheckCircle2 className="h-6 w-6 text-green-600 dark:text-green-400" />
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
+                </Link>
 
-                <Card className="border-l-4 border-l-orange-500">
-                    <CardContent className="p-4">
+                <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:border-primary/50 group">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Completion Rate</CardTitle>
+                        <TrendingUp className="h-4 w-4 text-orange-600 group-hover:scale-110 transition-transform" />
+                    </CardHeader>
+                    <CardContent>
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-muted-foreground">Completion Rate</p>
-                                <p className="text-3xl font-bold">{stats.completionRate}%</p>
-                            </div>
-                            <div className="h-12 w-12 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-                                <TrendingUp className="h-6 w-6 text-orange-600 dark:text-orange-400" />
+                                <div className="text-2xl font-bold">{stats.completionRate}%</div>
+                                <p className="text-xs text-muted-foreground mt-1">Success rate</p>
                             </div>
                         </div>
                     </CardContent>
@@ -260,77 +272,75 @@ export default function ContributorDashboardPage() {
             </div>
 
             {/* Stats Cards - Secondary Row */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <Card className="bg-yellow-50 dark:bg-yellow-900/10 border-yellow-200 dark:border-yellow-800">
-                    <CardContent className="p-4">
-                        <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-lg bg-yellow-100 dark:bg-yellow-900/30 flex items-center justify-center">
-                                <Clock className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Link href="/contributor_dashboard/assigned-processes?status=pending">
+                    <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:border-primary/50 group">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Pending</CardTitle>
+                            <Clock className="h-4 w-4 text-yellow-600 group-hover:scale-110 transition-transform" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <div className="text-2xl font-bold">{stats.pendingProcesses}</div>
+                                    <p className="text-xs text-muted-foreground mt-1">Awaiting start</p>
+                                </div>
+                                <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                             </div>
-                            <div>
-                                <p className="text-2xl font-bold text-yellow-700 dark:text-yellow-400">{stats.pendingProcesses}</p>
-                                <p className="text-sm text-yellow-600 dark:text-yellow-500">Pending</p>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
+                </Link>
 
-                <Card className="bg-blue-50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800">
-                    <CardContent className="p-4">
-                        <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-                                <Activity className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                <Link href="/contributor_dashboard/assigned-processes?status=in_progress">
+                    <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:border-primary/50 group">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">In Progress</CardTitle>
+                            <Activity className="h-4 w-4 text-blue-600 group-hover:scale-110 transition-transform" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <div className="text-2xl font-bold">{stats.inProgressProcesses}</div>
+                                    <p className="text-xs text-muted-foreground mt-1">Currently working</p>
+                                </div>
+                                <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                             </div>
-                            <div>
-                                <p className="text-2xl font-bold text-blue-700 dark:text-blue-400">{stats.inProgressProcesses}</p>
-                                <p className="text-sm text-blue-600 dark:text-blue-500">In Progress</p>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
+                </Link>
 
-                <Card className="bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800">
-                    <CardContent className="p-4">
-                        <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-lg bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
-                                <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
+                <Link href="/contributor_dashboard/assigned-processes?overdue=true">
+                    <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:border-primary/50 group">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Overdue</CardTitle>
+                            <AlertTriangle className="h-4 w-4 text-red-600 group-hover:scale-110 transition-transform" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <div className="text-2xl font-bold">{stats.overdueProcesses}</div>
+                                    <p className="text-xs text-muted-foreground mt-1">Past due date</p>
+                                </div>
+                                <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                             </div>
-                            <div>
-                                <p className="text-2xl font-bold text-red-700 dark:text-red-400">{stats.overdueProcesses}</p>
-                                <p className="text-sm text-red-600 dark:text-red-500">Overdue</p>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="bg-emerald-50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800">
-                    <CardContent className="p-4">
-                        <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
-                                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                            </div>
-                            <div>
-                                <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">{stats.completedProcesses}</p>
-                                <p className="text-sm text-emerald-600 dark:text-emerald-500">Completed</p>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
+                </Link>
             </div>
 
             {/* Charts & Recent Activity Row */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid gap-6 lg:grid-cols-3">
                 {/* Progress Overview Chart */}
                 <Card className="lg:col-span-2">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
-                            <BarChart3 className="h-5 w-5" />
+                            <BarChart3 className="h-5 w-5 text-orange-600" />
                             Work Progress Overview
                         </CardTitle>
                         <CardDescription>Your task completion status</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <div className="space-y-6">
+                        <div className="space-y-4">
                             {/* Pending */}
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between text-sm">
@@ -342,7 +352,7 @@ export default function ContributorDashboardPage() {
                                 </div>
                                 <Progress 
                                     value={stats.totalProcesses > 0 ? (stats.pendingProcesses / stats.totalProcesses) * 100 : 0} 
-                                    className="h-2 bg-yellow-100 dark:bg-yellow-900/30"
+                                    className="h-2"
                                 />
                             </div>
                             
@@ -357,7 +367,7 @@ export default function ContributorDashboardPage() {
                                 </div>
                                 <Progress 
                                     value={stats.totalProcesses > 0 ? (stats.inProgressProcesses / stats.totalProcesses) * 100 : 0} 
-                                    className="h-2 bg-blue-100 dark:bg-blue-900/30"
+                                    className="h-2"
                                 />
                             </div>
                             
@@ -372,7 +382,7 @@ export default function ContributorDashboardPage() {
                                 </div>
                                 <Progress 
                                     value={stats.totalProcesses > 0 ? (stats.completedProcesses / stats.totalProcesses) * 100 : 0} 
-                                    className="h-2 bg-green-100 dark:bg-green-900/30"
+                                    className="h-2"
                                 />
                             </div>
 
@@ -388,53 +398,32 @@ export default function ContributorDashboardPage() {
                                     </div>
                                     <Progress 
                                         value={stats.totalProcesses > 0 ? (stats.overdueProcesses / stats.totalProcesses) * 100 : 0} 
-                                        className="h-2 bg-red-100 dark:bg-red-900/30"
+                                        className="h-2"
                                     />
                                 </div>
                             )}
-                        </div>
-
-                        {/* Overall Progress Circle */}
-                        <div className="mt-8 flex items-center justify-center">
-                            <div className="relative h-32 w-32">
-                                <svg className="h-32 w-32 -rotate-90">
-                                    <circle
-                                        cx="64"
-                                        cy="64"
-                                        r="56"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="12"
-                                        className="text-muted/20"
-                                    />
-                                    <circle
-                                        cx="64"
-                                        cy="64"
-                                        r="56"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="12"
-                                        strokeDasharray={`${stats.completionRate * 3.52} 352`}
-                                        className="text-primary transition-all duration-500"
-                                    />
-                                </svg>
-                                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                    <span className="text-3xl font-bold">{stats.completionRate}%</span>
-                                    <span className="text-xs text-muted-foreground">Complete</span>
-                                </div>
-                            </div>
                         </div>
                     </CardContent>
                 </Card>
 
                 {/* Recent/Upcoming Tasks */}
                 <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <Calendar className="h-5 w-5" />
-                            Upcoming Tasks
-                        </CardTitle>
-                        <CardDescription>Your next priorities</CardDescription>
+                    <CardHeader className="flex flex-row items-center justify-between">
+                        <div>
+                            <CardTitle className="flex items-center gap-2">
+                                <Calendar className="h-5 w-5 text-orange-600" />
+                                Upcoming Tasks
+                            </CardTitle>
+                            <CardDescription>Your next priorities</CardDescription>
+                        </div>
+                        {recentProcesses.length > 0 && (
+                            <Link href="/contributor_dashboard/assigned-processes">
+                                <Button variant="outline" size="sm" className="gap-2">
+                                    View All
+                                    <ArrowRight className="h-4 w-4" />
+                                </Button>
+                            </Link>
+                        )}
                     </CardHeader>
                     <CardContent>
                         {recentProcesses.length === 0 ? (
@@ -451,13 +440,13 @@ export default function ContributorDashboardPage() {
                                         href={`/contributor_dashboard/assigned-processes?selected=${process.id}`}
                                         className="block"
                                     >
-                                        <div className="p-3 rounded-lg border hover:bg-muted/50 transition-colors cursor-pointer group">
+                                        <div className="p-3 rounded-lg border hover:bg-accent transition-colors cursor-pointer group">
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="flex-1 min-w-0">
                                                     <p className="font-medium text-sm truncate group-hover:text-primary transition-colors">
                                                         {process.name}
                                                     </p>
-                                                    <p className="text-xs text-muted-foreground truncate">
+                                                    <p className="text-xs text-muted-foreground truncate mt-0.5">
                                                         {process.clientName} • {process.jobName}
                                                     </p>
                                                 </div>
@@ -485,15 +474,6 @@ export default function ContributorDashboardPage() {
                                     </Link>
                                 ))}
                             </div>
-                        )}
-
-                        {recentProcesses.length > 0 && (
-                            <Link href="/contributor_dashboard/assigned-processes">
-                                <Button variant="outline" className="w-full mt-4">
-                                    View All Processes
-                                    <ArrowUpRight className="ml-2 h-4 w-4" />
-                                </Button>
-                            </Link>
                         )}
                     </CardContent>
                 </Card>

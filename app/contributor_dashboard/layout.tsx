@@ -1,6 +1,8 @@
 import { ContributorSidebar } from "@/components/layout/ContributorSidebar";
 import { ContributorHeader } from "@/components/layout/ContributorHeader";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { DashboardFooter } from "@/components/layout/DashboardFooter";
+import { ContributorLayoutWrapper } from "@/components/contributor/ContributorLayoutWrapper";
 
 export default function ContributorDashboardLayout({
     children,
@@ -9,15 +11,18 @@ export default function ContributorDashboardLayout({
 }) {
     return (
         <ProtectedRoute requiredRole="contributor">
-            <div className="flex min-h-screen">
+            <div className="flex min-h-screen pb-7">
                 <ContributorSidebar />
                 <div className="flex-1 lg:ml-64 flex flex-col">
                     <ContributorHeader />
-                    <main className="flex-1 p-6">
-                        {children}
-                    </main>
+                    <ContributorLayoutWrapper>
+                        <main className="flex-1 p-6">
+                            {children}
+                        </main>
+                    </ContributorLayoutWrapper>
                 </div>
             </div>
+            <DashboardFooter />
         </ProtectedRoute>
     );
 }

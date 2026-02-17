@@ -10,13 +10,15 @@ import {
     Home, 
     Menu, 
     X, 
-    Kanban
+    Kanban,
+    Users
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const navigation = [
     { name: "Dashboard", href: "/contributor_dashboard", icon: Home },
     { name: "My Processes", href: "/contributor_dashboard/assigned-processes", icon: Kanban },
+    { name: "Team Work", href: "/contributor_dashboard/team-work", icon: Users },
     { name: "Time Tracking", href: "/contributor_dashboard/time-tracking", icon: Clock },
 ];
 
