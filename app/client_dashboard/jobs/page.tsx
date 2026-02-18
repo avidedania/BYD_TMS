@@ -47,6 +47,8 @@ interface JobProcess {
         description?: string;
         start_date?: string;
         end_date?: string;
+        completion_notes?: string | null;
+        completion_attachments?: string[] | null;
         contributor?: {
             id: string;
             full_name?: string;

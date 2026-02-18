@@ -219,7 +219,7 @@ export function SimplePieChart({
                     paddingAngle={2}
                     dataKey="value"
                     label={({ name, percent }) =>
-                        `${name} ${(percent * 100).toFixed(0)}%`
+                        `${name} ${percent != null ? (percent * 100).toFixed(0) : 0}%`
                     }
                 >
                     {data.map((entry, index) => (
