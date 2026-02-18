@@ -17,6 +17,7 @@ import { ExportButton } from "@/components/export/ExportButton";
 interface Job {
     id: string;
     job_name: string;
+    job_number?: string;
     client: { full_name: string; company_name: string };
     status: string;
     priority?: string;
