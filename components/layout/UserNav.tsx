@@ -80,14 +80,15 @@ export function UserNav() {
         let dashboardPrefix = "";
 
         if (userType) {
+            // employee/contributor use contributor_dashboard (employee_dashboard was renamed)
             dashboardPrefix = userType === 'admin' ? '/admin_dashboard' :
-                userType === 'employee' ? '/employee_dashboard' :
+                (userType === 'employee' || userType === 'contributor') ? '/contributor_dashboard' :
                     '/client_dashboard';
         } else {
             // Fallback: Try to derive from pathname
             console.warn("UserNav: No userType, attempting to derive from path:", pathname);
             if (pathname?.startsWith("/admin_dashboard")) dashboardPrefix = "/admin_dashboard";
-            else if (pathname?.startsWith("/employee_dashboard")) dashboardPrefix = "/employee_dashboard";
+            else if (pathname?.startsWith("/employee_dashboard") || pathname?.startsWith("/contributor_dashboard")) dashboardPrefix = "/contributor_dashboard";
             else if (pathname?.startsWith("/client_dashboard")) dashboardPrefix = "/client_dashboard";
         }
 

@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
@@ -18,10 +18,13 @@ const updateProcessSchema = z.object({
     is_active: z.boolean().optional(),
 })
 
-// GET /api/processes
-export async function GET() {
+// GET /api/processes - only active processes by default (journey mapping list)
+export async function GET(request: Request) {
     try {
-        const supabase = createClient(
+        const { searchParams } = new URL(request.url)
+        const includeInactive = searchParams.get('include_inactive') === 'true'
+
+        const supabase: SupabaseClient = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.SUPABASE_SERVICE_ROLE_KEY!,
             {
@@ -32,10 +35,14 @@ export async function GET() {
             }
         )
 
-        const { data: processes, error } = await supabase
+        let query = supabase
             .from('processes')
             .select('*')
             .order('sequence_number', { ascending: true })
+        if (!includeInactive) {
+            query = query.eq('is_active', true)
+        }
+        const { data: processes, error } = await query
 
         if (error) throw error
 
@@ -59,7 +66,7 @@ export async function POST(request: Request) {
         const body = await request.json()
         const validatedData = createProcessSchema.parse(body)
 
-        const supabase = createClient(
+        const supabase: SupabaseClient = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.SUPABASE_SERVICE_ROLE_KEY!,
             {
@@ -87,7 +94,7 @@ export async function POST(request: Request) {
 
         if (error instanceof z.ZodError) {
             return NextResponse.json(
-                { success: false, error: error.errors[0].message },
+                { success: false, error: error.issues[0].message },
                 { status: 400 }
             )
         }
@@ -114,7 +121,7 @@ export async function PUT(request: Request) {
 
         const validatedData = updateProcessSchema.parse(updateData)
 
-        const supabase = createClient(
+        const supabase: SupabaseClient = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.SUPABASE_SERVICE_ROLE_KEY!,
             {
@@ -143,7 +150,7 @@ export async function PUT(request: Request) {
 
         if (error instanceof z.ZodError) {
             return NextResponse.json(
-                { success: false, error: error.errors[0].message },
+                { success: false, error: error.issues[0].message },
                 { status: 400 }
             )
         }
@@ -168,7 +175,7 @@ export async function DELETE(request: Request) {
             )
         }
 
-        const supabase = createClient(
+        const supabase: SupabaseClient = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.SUPABASE_SERVICE_ROLE_KEY!,
             {

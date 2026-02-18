@@ -1,12 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 
-// PUT /api/profile/password - Change user password
+// PUT /api/profile/password - Change user password (works with or without Supabase session)
 export async function PUT(request: NextRequest) {
     try {
-        const supabase = await createClient();
         const body = await request.json();
         const { current_password, new_password } = body;
+        const userIdHeader = request.headers.get("x-user-id");
 
         // Validation
         if (!current_password || !new_password) {
@@ -23,19 +24,53 @@ export async function PUT(request: NextRequest) {
             );
         }
 
-        // Get current user
+        const supabase = await createClient();
+        const serviceSupabase = createSupabaseClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY!,
+            { auth: { autoRefreshToken: false, persistSession: false } }
+        );
+
+        let userId: string;
+        let email: string;
+
+        // Prefer Supabase Auth session if present
         const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) {
+        if (user?.email) {
+            userId = user.id;
+            email = user.email;
+        } else if (userIdHeader) {
+            // Custom auth: look up user by id to get email
+            userId = userIdHeader;
+            const [adminRes, empRes, clientRes] = await Promise.all([
+                serviceSupabase.from("admins").select("email").eq("id", userId).single(),
+                serviceSupabase.from("employees").select("email").eq("id", userId).single(),
+                serviceSupabase.from("clients").select("email").eq("id", userId).single(),
+            ]);
+            const record = adminRes.data ?? empRes.data ?? clientRes.data;
+            if (!record?.email) {
+                return NextResponse.json(
+                    { success: false, error: "User not found" },
+                    { status: 404 }
+                );
+            }
+            email = record.email;
+        } else {
             return NextResponse.json(
                 { success: false, error: "Unauthorized" },
                 { status: 401 }
             );
         }
 
-        // Verify current password by attempting to sign in
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-            email: user.email!,
-            password: current_password
+        // Verify current password by signing in (anon key so sign-in works)
+        const anonSupabase = createSupabaseClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+            { auth: { autoRefreshToken: false, persistSession: false } }
+        );
+        const { error: signInError } = await anonSupabase.auth.signInWithPassword({
+            email,
+            password: current_password,
         });
 
         if (signInError) {
@@ -45,10 +80,11 @@ export async function PUT(request: NextRequest) {
             );
         }
 
-        // Update password
-        const { error: updateError } = await supabase.auth.updateUser({
-            password: new_password
-        });
+        // Update password via Admin API
+        const { error: updateError } = await serviceSupabase.auth.admin.updateUserById(
+            userId,
+            { password: new_password }
+        );
 
         if (updateError) {
             console.error("Error updating password:", updateError);
@@ -60,7 +96,7 @@ export async function PUT(request: NextRequest) {
 
         return NextResponse.json({
             success: true,
-            message: "Password updated successfully"
+            message: "Password updated successfully",
         });
     } catch (error: any) {
         console.error("Error in PUT /api/profile/password:", error);

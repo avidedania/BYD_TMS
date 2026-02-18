@@ -4,11 +4,11 @@ import { NextRequest, NextResponse } from "next/server";
 // PUT /api/notifications/[id]/read - Mark notification as read
 export async function PUT(
     request: NextRequest,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> }
 ) {
     try {
         const supabase = await createClient();
-        const { id } = params;
+        const { id } = await params;
 
         // Get current user
         const { data: { user }, error: authError } = await supabase.auth.getUser();

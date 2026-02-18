@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Play, Square, Clock, Trash2, Loader2, Eye, BarChart3, Calendar } from "lucide-react";
+import { Play, Square, Clock, Trash2, Loader2, Eye, BarChart3, Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -34,6 +34,7 @@ interface TimeEntry {
             job: {
                 id: string;
                 job_name: string;
+                job_number?: string | null;
                 client: {
                     id: string;
                     company_name: string;
@@ -77,15 +78,21 @@ export default function TimeTrackingPage() {
 
     // Admin filters
     const [filterEmployee, setFilterEmployee] = useState("all");
-    const [filterProcess, setFilterProcess] = useState("all"); // Renamed from filterTask
+    const [filterProcess, setFilterProcess] = useState("all");
     const [filterClient, setFilterClient] = useState("all");
     const [filterJob, setFilterJob] = useState("all");
+    const [filterJobNumber, setFilterJobNumber] = useState("");
     const [filterDateFrom, setFilterDateFrom] = useState("");
     const [filterDateTo, setFilterDateTo] = useState("");
     const [employees, setEmployees] = useState<any[]>([]);
-    const [allProcesses, setAllProcesses] = useState<any[]>([]); // Renamed from allTasks
+    const [allProcesses, setAllProcesses] = useState<any[]>([]);
     const [allClients, setAllClients] = useState<any[]>([]);
     const [allJobs, setAllJobs] = useState<any[]>([]);
+    // Pagination
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(50);
+    const [totalEntries, setTotalEntries] = useState(0);
+    const [totalPages, setTotalPages] = useState(1);
 
     // Client filters (for client role)
     const [clientJobs, setClientJobs] = useState<any[]>([]);
@@ -116,21 +123,16 @@ export default function TimeTrackingPage() {
         if (filterClient === 'all') {
             fetchAllJobs();
         } else {
-            // Fetch jobs for selected client
             fetch(`/api/jobs?client_id=${filterClient}&limit=1000`)
                 .then(res => res.json())
                 .then(data => {
-                    if (data.success) {
-                        setAllJobs(data.data || []);
-                    }
+                    if (data.success) setAllJobs(data.data || []);
                 })
                 .catch(err => console.error('Error fetching jobs for client:', err));
         }
-        // Reset job filter if client changes
-        if (filterClient !== 'all') {
-            setFilterJob('all');
-        }
+        if (filterClient !== 'all') setFilterJob('all');
     }, [filterClient]);
+
 
     // Timer effect
     useEffect(() => {
@@ -254,7 +256,7 @@ export default function TimeTrackingPage() {
         setProcessTimeTotals(Array.from(processMap.values()));
     };
 
-    const fetchTimeEntries = async () => {
+    const fetchTimeEntries = async (pageNum: number = page) => {
         setLoading(true);
         try {
             const params = new URLSearchParams();
@@ -262,36 +264,26 @@ export default function TimeTrackingPage() {
             if (filterProcess && filterProcess !== 'all') params.append('job_process_id', filterProcess);
             if (filterDateFrom) params.append('date_from', filterDateFrom);
             if (filterDateTo) {
-                // Add time to end of day for proper date range filtering
                 const endDate = new Date(filterDateTo);
                 endDate.setHours(23, 59, 59, 999);
                 params.append('date_to', endDate.toISOString());
             } else {
                 params.append('date_to', filterDateTo);
             }
+            if (filterJobNumber.trim()) params.append('job_number', filterJobNumber.trim());
+            if (filterClient && filterClient !== 'all') params.append('client_id', filterClient);
+            if (filterJob && filterJob !== 'all') params.append('job_id', filterJob);
+            params.append('page', String(pageNum));
+            params.append('limit', String(pageSize));
 
             const response = await fetch(`/api/time-entries?${params.toString()}`);
             const data = await response.json();
 
             if (data.success) {
-                let filteredData = data.data || [];
-
-                // Filter by client if selected
-                if (filterClient && filterClient !== 'all' && filteredData.length > 0) {
-                    filteredData = filteredData.filter((entry: TimeEntry) =>
-                        entry.job_process_assignment?.job_process?.job?.client?.id === filterClient
-                    );
-                }
-
-                // Filter by job if selected
-                if (filterJob && filterJob !== 'all' && filteredData.length > 0) {
-                    filteredData = filteredData.filter((entry: TimeEntry) =>
-                        entry.job_process_assignment?.job_process?.job?.id === filterJob
-                    );
-                }
-
+                const filteredData = data.data || [];
                 setTimeEntries(filteredData);
-                // Check for active timer (employees only)
+                setTotalEntries(data.total ?? filteredData.length);
+                setTotalPages(data.totalPages ?? 1);
                 if (userRole === 'employee') {
                     const active = filteredData.find((entry: TimeEntry) => !entry.end_time);
                     if (active) {
@@ -299,7 +291,6 @@ export default function TimeTrackingPage() {
                         setSelectedProcess(active.job_process_assignment.job_process.id);
                     }
                 }
-                // Calculate task totals for admin
                 if (userRole === 'admin') {
                     fetchProcessTimeTotals();
                 }
@@ -522,118 +513,235 @@ export default function TimeTrackingPage() {
                         </CardTitle>
                         <CardDescription>Filter time entries by contributor, process, or date range to analyze who did what and when</CardDescription>
                     </CardHeader>
-                    <CardContent>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            <div className="space-y-2">
-                                <Label className="font-semibold">Contributor</Label>
-                                <Select value={filterEmployee} onValueChange={(value) => {
-                                    setFilterEmployee(value);
-                                    fetchTimeEntries();
-                                }}>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="All contributors" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">All contributors</SelectItem>
-                                        {employees.map((emp) => (
-                                            <SelectItem key={emp.id} value={emp.id}>
-                                                {emp.full_name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label className="font-semibold">Client</Label>
-                                <Select value={filterClient} onValueChange={(value) => {
-                                    setFilterClient(value);
-                                    setFilterJob('all'); // Reset job filter when client changes
-                                    fetchTimeEntries();
-                                }}>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="All clients" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">All clients</SelectItem>
-                                        {allClients.map((client) => (
-                                            <SelectItem key={client.id} value={client.id}>
-                                                {client.company_name || client.full_name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label className="font-semibold">Job</Label>
-                                <Select
-                                    value={filterJob}
-                                    onValueChange={(value) => {
-                                        setFilterJob(value);
-                                        fetchTimeEntries();
-                                    }}
-                                    disabled={filterClient === 'all' ? false : false}
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="All jobs" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">All jobs</SelectItem>
-                                        {(filterClient && filterClient !== 'all'
-                                            ? allJobs.filter(job => job.client_id === filterClient)
-                                            : allJobs
-                                        ).map((job) => (
-                                            <SelectItem key={job.id} value={job.id}>
-                                                {job.job_name} {job.job_number ? `(${job.job_number})` : ''}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label className="font-semibold">Process</Label>
-                                <Select value={filterProcess} onValueChange={(value) => {
-                                    setFilterProcess(value);
-                                    fetchTimeEntries();
-                                }}>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="All processes" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">All processes</SelectItem>
-                                        {allProcesses.map((process) => (
-                                            <SelectItem key={process.id} value={process.id}>
-                                                {process.process?.name} - {process.job?.job_name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="space-y-2">
-                                <Label className="font-semibold">From Date</Label>
-                                <Input
-                                    type="date"
-                                    value={filterDateFrom}
-                                    onChange={(e) => {
-                                        setFilterDateFrom(e.target.value);
-                                        fetchTimeEntries();
-                                    }}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label className="font-semibold">To Date</Label>
-                                <Input
-                                    type="date"
-                                    value={filterDateTo}
-                                    onChange={(e) => {
-                                        setFilterDateTo(e.target.value);
-                                        fetchTimeEntries();
-                                    }}
-                                />
+                    <CardContent className="space-y-4">
+                        {/* Primary Filters - People & Projects */}
+                        <div className="space-y-3">
+                            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">People & Projects</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <div className="space-y-2">
+                                    <Label className="font-semibold">Contributor</Label>
+                                    <Select value={filterEmployee} onValueChange={(value) => {
+                                        setFilterEmployee(value);
+                                        setPage(1);
+                                        fetchTimeEntries(1);
+                                    }}>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="All contributors" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">All contributors</SelectItem>
+                                            {employees.map((emp) => (
+                                                <SelectItem key={emp.id} value={emp.id}>
+                                                    {emp.full_name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="font-semibold">Client</Label>
+                                    <Select value={filterClient} onValueChange={(value) => {
+                                        setFilterClient(value);
+                                        setFilterJob('all');
+                                        setPage(1);
+                                        fetchTimeEntries(1);
+                                    }}>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="All clients" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">All clients</SelectItem>
+                                            {allClients.map((client) => (
+                                                <SelectItem key={client.id} value={client.id}>
+                                                    {client.company_name || client.full_name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="font-semibold">Job</Label>
+                                    <Select
+                                        value={filterJob}
+                                        onValueChange={(value) => {
+                                            setFilterJob(value);
+                                            setPage(1);
+                                            fetchTimeEntries(1);
+                                        }}
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="All jobs" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">All jobs</SelectItem>
+                                            {(filterClient && filterClient !== 'all'
+                                                ? allJobs.filter(job => job.client_id === filterClient)
+                                                : allJobs
+                                            ).map((job) => (
+                                                <SelectItem key={job.id} value={job.id}>
+                                                    {job.job_name} {job.job_number ? `(${job.job_number})` : ''}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="font-semibold">
+                                        Job Number
+                                        <span className="text-xs font-normal text-muted-foreground ml-1">(Quick search)</span>
+                                    </Label>
+                                    <Input
+                                        placeholder="e.g. 14-02-26"
+                                        value={filterJobNumber}
+                                        onChange={(e) => setFilterJobNumber(e.target.value)}
+                                        onBlur={() => { setPage(1); fetchTimeEntries(1); }}
+                                        onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); fetchTimeEntries(1); } }}
+                                        className="font-mono"
+                                    />
+                                </div>
                             </div>
                         </div>
+
+                        {/* Secondary Filters - Process & Dates */}
+                        <div className="space-y-3 pt-2 border-t">
+                            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Process & Time Range</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                <div className="space-y-2">
+                                    <Label className="font-semibold">Process</Label>
+                                    <Select value={filterProcess} onValueChange={(value) => {
+                                        setFilterProcess(value);
+                                        setPage(1);
+                                        fetchTimeEntries(1);
+                                    }}>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="All processes" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">All processes</SelectItem>
+                                            {allProcesses.map((process) => (
+                                                <SelectItem key={process.id} value={process.id}>
+                                                    {process.process?.name} - {process.job?.job_name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="font-semibold">From Date</Label>
+                                    <Input
+                                        type="date"
+                                        value={filterDateFrom}
+                                        onChange={(e) => {
+                                            setFilterDateFrom(e.target.value);
+                                            setPage(1);
+                                            fetchTimeEntries(1);
+                                        }}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="font-semibold">To Date</Label>
+                                    <Input
+                                        type="date"
+                                        value={filterDateTo}
+                                        onChange={(e) => {
+                                            setFilterDateTo(e.target.value);
+                                            setPage(1);
+                                            fetchTimeEntries(1);
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Active Filters Summary */}
+                        {(filterEmployee !== 'all' || filterClient !== 'all' || filterJob !== 'all' || filterJobNumber.trim() || filterProcess !== 'all' || filterDateFrom || filterDateTo) && (
+                            <div className="pt-2 border-t">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-sm text-muted-foreground font-medium">Active filters:</span>
+                                    {filterEmployee !== 'all' && (
+                                        <Badge variant="secondary" className="gap-1">
+                                            Contributor: {employees.find(e => e.id === filterEmployee)?.full_name || filterEmployee}
+                                            <button
+                                                onClick={() => { setFilterEmployee('all'); setPage(1); fetchTimeEntries(1); }}
+                                                className="ml-1 hover:text-destructive"
+                                            >
+                                                ×
+                                            </button>
+                                        </Badge>
+                                    )}
+                                    {filterClient !== 'all' && (
+                                        <Badge variant="secondary" className="gap-1">
+                                            Client: {allClients.find(c => c.id === filterClient)?.company_name || filterClient}
+                                            <button
+                                                onClick={() => { setFilterClient('all'); setFilterJob('all'); setPage(1); fetchTimeEntries(1); }}
+                                                className="ml-1 hover:text-destructive"
+                                            >
+                                                ×
+                                            </button>
+                                        </Badge>
+                                    )}
+                                    {filterJob !== 'all' && (
+                                        <Badge variant="secondary" className="gap-1">
+                                            Job: {allJobs.find(j => j.id === filterJob)?.job_name || filterJob}
+                                            <button
+                                                onClick={() => { setFilterJob('all'); setPage(1); fetchTimeEntries(1); }}
+                                                className="ml-1 hover:text-destructive"
+                                            >
+                                                ×
+                                            </button>
+                                        </Badge>
+                                    )}
+                                    {filterJobNumber.trim() && (
+                                        <Badge variant="secondary" className="gap-1 font-mono">
+                                            Job #: {filterJobNumber}
+                                            <button
+                                                onClick={() => { setFilterJobNumber(''); setPage(1); fetchTimeEntries(1); }}
+                                                className="ml-1 hover:text-destructive"
+                                            >
+                                                ×
+                                            </button>
+                                        </Badge>
+                                    )}
+                                    {filterProcess !== 'all' && (
+                                        <Badge variant="secondary" className="gap-1">
+                                            Process: {allProcesses.find(p => p.id === filterProcess)?.process?.name || filterProcess}
+                                            <button
+                                                onClick={() => { setFilterProcess('all'); setPage(1); fetchTimeEntries(1); }}
+                                                className="ml-1 hover:text-destructive"
+                                            >
+                                                ×
+                                            </button>
+                                        </Badge>
+                                    )}
+                                    {filterDateFrom && (
+                                        <Badge variant="secondary" className="gap-1">
+                                            From: {new Date(filterDateFrom).toLocaleDateString()}
+                                            <button
+                                                onClick={() => { setFilterDateFrom(''); setPage(1); fetchTimeEntries(1); }}
+                                                className="ml-1 hover:text-destructive"
+                                            >
+                                                ×
+                                            </button>
+                                        </Badge>
+                                    )}
+                                    {filterDateTo && (
+                                        <Badge variant="secondary" className="gap-1">
+                                            To: {new Date(filterDateTo).toLocaleDateString()}
+                                            <button
+                                                onClick={() => { setFilterDateTo(''); setPage(1); fetchTimeEntries(1); }}
+                                                className="ml-1 hover:text-destructive"
+                                            >
+                                                ×
+                                            </button>
+                                        </Badge>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
                         {/* Quick Date Filters */}
-                        <div className="mt-4 pt-4 border-t flex flex-wrap gap-2">
-                            <span className="text-sm text-muted-foreground self-center">Quick filters:</span>
+                        <div className="pt-2 border-t flex flex-wrap items-center gap-2">
+                            <span className="text-sm text-muted-foreground font-medium">Quick filters:</span>
                             <Button
                                 variant="outline"
                                 size="sm"
@@ -641,7 +749,8 @@ export default function TimeTrackingPage() {
                                     const today = new Date();
                                     setFilterDateFrom(today.toISOString().split('T')[0]);
                                     setFilterDateTo(today.toISOString().split('T')[0]);
-                                    fetchTimeEntries();
+                                    setPage(1);
+                                    fetchTimeEntries(1);
                                 }}
                             >
                                 Today
@@ -655,7 +764,8 @@ export default function TimeTrackingPage() {
                                     weekAgo.setDate(today.getDate() - 7);
                                     setFilterDateFrom(weekAgo.toISOString().split('T')[0]);
                                     setFilterDateTo(today.toISOString().split('T')[0]);
-                                    fetchTimeEntries();
+                                    setPage(1);
+                                    fetchTimeEntries(1);
                                 }}
                             >
                                 This Week
@@ -669,7 +779,8 @@ export default function TimeTrackingPage() {
                                     monthAgo.setMonth(today.getMonth() - 1);
                                     setFilterDateFrom(monthAgo.toISOString().split('T')[0]);
                                     setFilterDateTo(today.toISOString().split('T')[0]);
-                                    fetchTimeEntries();
+                                    setPage(1);
+                                    fetchTimeEntries(1);
                                 }}
                             >
                                 This Month
@@ -681,10 +792,12 @@ export default function TimeTrackingPage() {
                                     setFilterEmployee('all');
                                     setFilterClient('all');
                                     setFilterJob('all');
+                                    setFilterJobNumber('');
                                     setFilterProcess('all');
                                     setFilterDateFrom('');
                                     setFilterDateTo('');
-                                    fetchTimeEntries();
+                                    setPage(1);
+                                    fetchTimeEntries(1);
                                 }}
                             >
                                 Clear All
@@ -838,10 +951,21 @@ export default function TimeTrackingPage() {
                     <TabsContent value="logs">
                         <Card>
                             <CardHeader>
-                                <CardTitle>All Time Entries</CardTitle>
-                                <CardDescription>Individual time sessions with dates</CardDescription>
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <CardTitle>All Time Entries</CardTitle>
+                                        <CardDescription>
+                                            Individual time sessions with dates. Optimized for large datasets with pagination and filtering.
+                                        </CardDescription>
+                                    </div>
+                                    {totalEntries > 0 && (
+                                        <Badge variant="secondary" className="text-base px-3 py-1">
+                                            {totalEntries.toLocaleString()} {totalEntries === 1 ? 'entry' : 'entries'}
+                                        </Badge>
+                                    )}
+                                </div>
                             </CardHeader>
-                            <CardContent>
+                            <CardContent className="space-y-4">
                                 {loading ? (
                                     <div className="flex items-center justify-center py-12">
                                         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -849,74 +973,181 @@ export default function TimeTrackingPage() {
                                 ) : timeEntries.length === 0 ? (
                                     <div className="text-center py-12">
                                         <Clock className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-                                        <p className="text-muted-foreground">No time entries yet</p>
+                                        <p className="text-muted-foreground">No time entries found</p>
+                                        <p className="text-sm text-muted-foreground mt-1">Try adjusting your filters</p>
                                     </div>
                                 ) : (
-                                    <div className="rounded-md border">
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>Contributor</TableHead>
-                                                    <TableHead>Process</TableHead>
-                                                    <TableHead>Client / Job</TableHead>
-                                                    <TableHead>Date</TableHead>
-                                                    <TableHead>Start Time</TableHead>
-                                                    <TableHead>End Time</TableHead>
-                                                    <TableHead>Duration</TableHead>
-                                                    <TableHead>Hourly Rate</TableHead>
-                                                    <TableHead>Cost</TableHead>
-                                                    <TableHead>Notes</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {timeEntries
-                                                    .filter(entry => !filterProcess || filterProcess === 'all' || entry.job_process_assignment?.job_process?.id === filterProcess)
-                                                    .map((entry) => (
-                                                        <TableRow key={entry.id}>
-                                                            <TableCell className="font-medium">
-                                                                {entry.employee?.full_name}
-                                                            </TableCell>
-                                                            <TableCell className="font-medium">
-                                                                {entry.job_process_assignment?.job_process?.process?.name}
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                <div className="text-sm">
-                                                                    <div>{entry.job_process_assignment?.job_process?.job?.client?.company_name}</div>
-                                                                    <div className="text-muted-foreground">{entry.job_process_assignment?.job_process?.job?.job_name}</div>
-                                                                </div>
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                {new Date(entry.start_time).toLocaleDateString()}
-                                                            </TableCell>
-                                                            <TableCell className="text-sm">
-                                                                {new Date(entry.start_time).toLocaleTimeString()}
-                                                            </TableCell>
-                                                            <TableCell className="text-sm">
-                                                                {entry.end_time ? new Date(entry.end_time).toLocaleTimeString() : '-'}
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                {entry.end_time ? (
-                                                                    <Badge variant="outline">{formatDuration(entry.duration_minutes)}</Badge>
-                                                                ) : (
-                                                                    <Badge>Running</Badge>
-                                                                )}
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                {entry.employee?.hourly_rate ? formatCurrency(entry.employee.hourly_rate) : '-'}
-                                                            </TableCell>
-                                                            <TableCell className="font-medium">
-                                                                {entry.end_time && entry.employee?.hourly_rate ? (
-                                                                    formatCurrency(calculateCost(entry.duration_minutes, entry.employee.hourly_rate))
-                                                                ) : '-'}
-                                                            </TableCell>
-                                                            <TableCell className="max-w-xs truncate">
-                                                                {entry.notes || '-'}
-                                                            </TableCell>
+                                    <>
+                                        {/* Table Controls */}
+                                        <div className="flex flex-wrap items-center justify-between gap-4 p-3 bg-muted/50 rounded-lg">
+                                            <div className="flex items-center gap-4">
+                                                <p className="text-sm font-medium">
+                                                    Showing <span className="font-semibold">{(page - 1) * pageSize + 1}</span>–<span className="font-semibold">{Math.min(page * pageSize, totalEntries)}</span> of <span className="font-semibold">{totalEntries.toLocaleString()}</span> entries
+                                                </p>
+                                                {totalPages > 1 && (
+                                                    <span className="text-sm text-muted-foreground">
+                                                        (Page {page} of {totalPages})
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <Label className="text-sm whitespace-nowrap">Rows per page:</Label>
+                                                <Select value={String(pageSize)} onValueChange={(v) => { setPageSize(Number(v)); setPage(1); fetchTimeEntries(1); }}>
+                                                    <SelectTrigger className="w-24">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="25">25</SelectItem>
+                                                        <SelectItem value="50">50</SelectItem>
+                                                        <SelectItem value="100">100</SelectItem>
+                                                        <SelectItem value="200">200</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        </div>
+
+                                        {/* Table Container */}
+                                        <div className="rounded-lg border overflow-hidden">
+                                            <div className="overflow-x-auto max-h-[65vh]">
+                                                <Table>
+                                                    <TableHeader className="sticky top-0 z-20 bg-background">
+                                                        <TableRow className="border-b-2">
+                                                            <TableHead className="min-w-[120px] font-semibold">Contributor</TableHead>
+                                                            <TableHead className="min-w-[150px] font-semibold">Process</TableHead>
+                                                            <TableHead className="min-w-[180px] font-semibold">Client / Job</TableHead>
+                                                            <TableHead className="min-w-[100px] font-semibold whitespace-nowrap">Job #</TableHead>
+                                                            <TableHead className="min-w-[100px] font-semibold">Date</TableHead>
+                                                            <TableHead className="min-w-[90px] font-semibold">Start</TableHead>
+                                                            <TableHead className="min-w-[90px] font-semibold">End</TableHead>
+                                                            <TableHead className="min-w-[100px] font-semibold">Duration</TableHead>
+                                                            <TableHead className="min-w-[90px] font-semibold">Rate</TableHead>
+                                                            <TableHead className="min-w-[90px] font-semibold">Cost</TableHead>
+                                                            <TableHead className="min-w-[150px] font-semibold">Notes</TableHead>
                                                         </TableRow>
-                                                    ))}
-                                            </TableBody>
-                                        </Table>
-                                    </div>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {timeEntries
+                                                            .filter(entry => !filterProcess || filterProcess === 'all' || entry.job_process_assignment?.job_process?.id === filterProcess)
+                                                            .map((entry, idx) => (
+                                                                <TableRow key={entry.id} className={idx % 2 === 0 ? "bg-background" : "bg-muted/30"}>
+                                                                    <TableCell className="font-medium py-3">
+                                                                        {entry.employee?.full_name || '-'}
+                                                                    </TableCell>
+                                                                    <TableCell className="py-3">
+                                                                        <span className="font-medium">{entry.job_process_assignment?.job_process?.process?.name || '-'}</span>
+                                                                    </TableCell>
+                                                                    <TableCell className="py-3">
+                                                                        <div className="text-sm space-y-0.5">
+                                                                            <div className="font-medium">{entry.job_process_assignment?.job_process?.job?.client?.company_name || '-'}</div>
+                                                                            <div className="text-muted-foreground text-xs">{entry.job_process_assignment?.job_process?.job?.job_name || '-'}</div>
+                                                                        </div>
+                                                                    </TableCell>
+                                                                    <TableCell className="font-mono text-sm py-3">
+                                                                        <Badge variant="outline" className="font-mono">
+                                                                            {entry.job_process_assignment?.job_process?.job?.job_number || '-'}
+                                                                        </Badge>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-sm py-3 whitespace-nowrap">
+                                                                        {new Date(entry.start_time).toLocaleDateString()}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-sm py-3 whitespace-nowrap font-mono">
+                                                                        {new Date(entry.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-sm py-3 whitespace-nowrap font-mono">
+                                                                        {entry.end_time ? new Date(entry.end_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-'}
+                                                                    </TableCell>
+                                                                    <TableCell className="py-3">
+                                                                        {entry.end_time ? (
+                                                                            <Badge variant="outline" className="font-medium">{formatDuration(entry.duration_minutes)}</Badge>
+                                                                        ) : (
+                                                                            <Badge className="bg-green-100 text-green-800 border-green-300">Running</Badge>
+                                                                        )}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-sm py-3 whitespace-nowrap">
+                                                                        {entry.employee?.hourly_rate ? formatCurrency(entry.employee.hourly_rate) : '-'}
+                                                                    </TableCell>
+                                                                    <TableCell className="font-semibold py-3 whitespace-nowrap">
+                                                                        {entry.end_time && entry.employee?.hourly_rate ? (
+                                                                            <span className="text-green-700">{formatCurrency(calculateCost(entry.duration_minutes, entry.employee.hourly_rate))}</span>
+                                                                        ) : '-'}
+                                                                    </TableCell>
+                                                                    <TableCell className="max-w-[200px] py-3">
+                                                                        <div className="truncate text-sm" title={entry.notes || undefined}>
+                                                                            {entry.notes || '-'}
+                                                                        </div>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ))}
+                                                    </TableBody>
+                                                </Table>
+                                            </div>
+                                        </div>
+
+                                        {/* Pagination Controls */}
+                                        {totalPages > 1 && (
+                                            <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-sm text-muted-foreground">Go to page:</span>
+                                                    <Input
+                                                        type="number"
+                                                        min={1}
+                                                        max={totalPages}
+                                                        value={page}
+                                                        onChange={(e) => {
+                                                            const val = parseInt(e.target.value);
+                                                            if (val >= 1 && val <= totalPages) {
+                                                                setPage(val);
+                                                                fetchTimeEntries(val);
+                                                            }
+                                                        }}
+                                                        className="w-20"
+                                                    />
+                                                    <span className="text-sm text-muted-foreground">of {totalPages}</span>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
+                                                        onClick={() => { setPage(1); fetchTimeEntries(1); }} 
+                                                        disabled={page <= 1}
+                                                        className="gap-1"
+                                                    >
+                                                        <ChevronLeft className="h-4 w-4" />
+                                                        First
+                                                    </Button>
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
+                                                        onClick={() => { setPage(p => Math.max(1, p - 1)); fetchTimeEntries(Math.max(1, page - 1)); }} 
+                                                        disabled={page <= 1}
+                                                    >
+                                                        Previous
+                                                    </Button>
+                                                    <span className="px-3 py-1 text-sm font-medium">
+                                                        {page} / {totalPages}
+                                                    </span>
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
+                                                        onClick={() => { setPage(p => Math.min(totalPages, p + 1)); fetchTimeEntries(Math.min(totalPages, page + 1)); }} 
+                                                        disabled={page >= totalPages}
+                                                    >
+                                                        Next
+                                                    </Button>
+                                                    <Button 
+                                                        variant="outline" 
+                                                        size="sm" 
+                                                        onClick={() => { setPage(totalPages); fetchTimeEntries(totalPages); }} 
+                                                        disabled={page >= totalPages}
+                                                        className="gap-1"
+                                                    >
+                                                        Last
+                                                        <ChevronRight className="h-4 w-4" />
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </>
                                 )}
                             </CardContent>
                         </Card>

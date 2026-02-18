@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Loader2, Search, Filter, Users, Plus, Edit, Trash2, Upload, X, FileIcon, Paperclip, MessageSquare, History, Clock, User, Briefcase, Calendar, CheckSquare } from "lucide-react";
+import { Loader2, Search, Filter, Users, Plus, Edit, Trash2, Upload, X, FileIcon, Paperclip, MessageSquare, History, Clock, User, Briefcase, Calendar, CheckSquare, CheckCircle2, Download } from "lucide-react";
 import { CommentSection } from "@/components/comments/CommentSection";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -24,6 +24,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { useAssignmentsRealtime, useCommentsRealtime, useTimeEntriesRealtime } from "@/hooks/use-realtime-subscription";
 import { getJobProcessDisplayName } from "@/lib/process-display";
 import { cn } from "@/lib/utils";
@@ -65,6 +66,7 @@ interface JobProcess {
         name: string;
         sequence_number: number;
     };
+    assignments?: Array<{ status?: string }>;
 }
 
 interface Contributor {
@@ -1440,6 +1442,62 @@ export default function AssignProcessPage() {
                                                     ))}
                                                 </div>
                                             </div>
+                                        )}
+
+                                        {/* Completed Process Attachments & Notes */}
+                                        {viewingAssignment.status === 'completed' && (
+                                            ((viewingAssignment as any).completion_notes || 
+                                             ((viewingAssignment as any).completion_attachments && 
+                                              Array.isArray((viewingAssignment as any).completion_attachments) && 
+                                              (viewingAssignment as any).completion_attachments.length > 0)) && (
+                                                <>
+                                                    <Separator className="my-4" />
+                                                    <div>
+                                                        <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
+                                                            <CheckCircle2 className="h-4 w-4 text-green-500" />
+                                                            Completion Details
+                                                        </p>
+                                                        
+                                                        {/* Completion Notes */}
+                                                        {(viewingAssignment as any).completion_notes && (
+                                                            <div className="mb-4">
+                                                                <p className="text-xs text-muted-foreground mb-2">Completion Notes</p>
+                                                                <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900/30 rounded-lg p-4">
+                                                                    <p className="text-sm">{((viewingAssignment as any).completion_notes)}</p>
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                        
+                                                        {/* Completion Attachments */}
+                                                        {(viewingAssignment as any).completion_attachments && 
+                                                         Array.isArray((viewingAssignment as any).completion_attachments) && 
+                                                         (viewingAssignment as any).completion_attachments.length > 0 && (
+                                                            <div>
+                                                                <p className="text-xs text-muted-foreground mb-2">Completion Attachments</p>
+                                                                <div className="flex flex-wrap gap-2">
+                                                                    {(viewingAssignment as any).completion_attachments.map((path: string, index: number) => {
+                                                                        const fileName = path.split('/').pop() || `attachment-${index}`;
+                                                                        const fileUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/attachments/${path}`;
+                                                                        return (
+                                                                            <a 
+                                                                                key={index}
+                                                                                href={fileUrl}
+                                                                                target="_blank"
+                                                                                rel="noopener noreferrer"
+                                                                                className="inline-flex items-center gap-2 text-sm bg-green-50 dark:bg-green-950/20 hover:bg-green-100 dark:hover:bg-green-950/30 border border-green-200 dark:border-green-900/30 px-3 py-2 rounded-lg transition-colors"
+                                                                            >
+                                                                                <Paperclip className="h-4 w-4 text-green-600 dark:text-green-400" />
+                                                                                {fileName}
+                                                                                <Download className="h-3 w-3 text-muted-foreground" />
+                                                                            </a>
+                                                                        );
+                                                                    })}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </>
+                                            )
                                         )}
                                     </div>
                                 </TabsContent>

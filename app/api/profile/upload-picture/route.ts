@@ -47,19 +47,30 @@ export async function POST(request: Request) {
             );
         }
 
-        const fileExt = file.name.split(".").pop();
+        const fileExt = file.name.split(".").pop() || "jpg";
         const fileName = `${userId}-${Date.now()}.${fileExt}`;
         const filePath = `${userId}/${fileName}`;
 
-        // Upload to Storage
-        const { error: uploadError } = await supabase.storage
+        // Upload to Storage (service role bypasses RLS)
+        const { data: uploadData, error: uploadError } = await supabase.storage
             .from("profile_pictures")
-            .upload(filePath, file);
+            .upload(filePath, file, {
+                upsert: true, // Replace if exists
+                contentType: file.type,
+                cacheControl: '3600'
+            });
 
         if (uploadError) {
             console.error("Storage upload error:", uploadError);
+            // If bucket doesn't exist, provide helpful error
+            if (uploadError.message?.includes('Bucket') || uploadError.message?.includes('not found')) {
+                return NextResponse.json(
+                    { success: false, error: "Storage bucket 'profile_pictures' not found. Please create it in Supabase Storage." },
+                    { status: 500 }
+                );
+            }
             return NextResponse.json(
-                { success: false, error: "Failed to upload image" },
+                { success: false, error: uploadError.message || "Failed to upload image to storage" },
                 { status: 500 }
             );
         }
@@ -73,25 +84,51 @@ export async function POST(request: Request) {
         const updates = { profile_picture_url: publicUrl, updated_at: new Date().toISOString() };
 
         // Try updating Admin
-        const { error: adminError } = await supabase
+        const { data: adminData, error: adminError } = await supabase
             .from('admins')
             .update(updates)
-            .eq('id', userId);
+            .eq('id', userId)
+            .select()
+            .single();
 
-        if (adminError) {
-            // Not an admin or error, try Employee
-            const { error: empError } = await supabase
-                .from('employees')
-                .update(updates)
-                .eq('id', userId);
+        if (!adminError && adminData) {
+            return NextResponse.json({
+                success: true,
+                data: { publicUrl },
+            });
+        }
 
-            if (empError) {
-                // Not an employee, try Client
-                await supabase
-                    .from('clients')
-                    .update(updates)
-                    .eq('id', userId);
-            }
+        // Not an admin or error, try Employee
+        const { data: empData, error: empError } = await supabase
+            .from('employees')
+            .update(updates)
+            .eq('id', userId)
+            .select()
+            .single();
+
+        if (!empError && empData) {
+            return NextResponse.json({
+                success: true,
+                data: { publicUrl },
+            });
+        }
+
+        // Not an employee, try Client
+        const { data: clientData, error: clientError } = await supabase
+            .from('clients')
+            .update(updates)
+            .eq('id', userId)
+            .select()
+            .single();
+
+        if (clientError) {
+            console.error("Failed to update profile picture in any table:", { adminError, empError, clientError });
+            // Still return success since file was uploaded, but log the error
+            return NextResponse.json({
+                success: true,
+                data: { publicUrl },
+                warning: "Profile picture uploaded but database update may have failed"
+            });
         }
 
         return NextResponse.json({

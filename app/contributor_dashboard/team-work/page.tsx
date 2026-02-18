@@ -632,6 +632,95 @@ export default function TeamWorkPage() {
                                                 </p>
                                             </div>
                                         )}
+
+                                        {/* Completed Process Attachments & Notes */}
+                                        {(() => {
+                                            const completedAssignments = (selectedProcess.assignments || []).filter(
+                                                (a: any) => a.status === 'completed' && (a.completion_notes || (a.completion_attachments && a.completion_attachments.length > 0))
+                                            );
+                                            
+                                            if (completedAssignments.length === 0) return null;
+                                            
+                                            return (
+                                                <>
+                                                    <Separator />
+                                                    <div>
+                                                        <h4 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
+                                                            <CheckCircle2 className="h-4 w-4 text-green-500" />
+                                                            Completion Details
+                                                        </h4>
+                                                        <div className="space-y-4">
+                                                            {completedAssignments.map((assignment: any, idx: number) => (
+                                                                <div key={assignment.id || idx} className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900/30 rounded-lg p-4">
+                                                                    <div className="flex items-start justify-between mb-2">
+                                                                        <div className="flex items-center gap-2">
+                                                                            <Avatar className="h-8 w-8">
+                                                                                <AvatarFallback className="bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 text-xs">
+                                                                                    {(assignment.contributor?.full_name || 'U').charAt(0)}
+                                                                                </AvatarFallback>
+                                                                            </Avatar>
+                                                                            <div>
+                                                                                <p className="text-sm font-medium">{assignment.contributor?.full_name || 'Unknown'}</p>
+                                                                                <p className="text-xs text-muted-foreground">
+                                                                                    Completed {assignment.completed_at 
+                                                                                        ? new Date(assignment.completed_at).toLocaleDateString('en-US', { 
+                                                                                            year: 'numeric', 
+                                                                                            month: 'short', 
+                                                                                            day: 'numeric',
+                                                                                            hour: '2-digit',
+                                                                                            minute: '2-digit'
+                                                                                        })
+                                                                                        : 'recently'}
+                                                                                </p>
+                                                                            </div>
+                                                                        </div>
+                                                                        <Badge variant="default" className="bg-green-500">
+                                                                            Completed
+                                                                        </Badge>
+                                                                    </div>
+                                                                    
+                                                                    {/* Completion Notes */}
+                                                                    {assignment.completion_notes && (
+                                                                        <div className="mt-3 pt-3 border-t border-green-200 dark:border-green-900/30">
+                                                                            <p className="text-xs font-medium text-muted-foreground mb-2">Completion Notes</p>
+                                                                            <p className="text-sm bg-white dark:bg-background rounded p-2 border border-green-100 dark:border-green-900/20">
+                                                                                {assignment.completion_notes}
+                                                                            </p>
+                                                                        </div>
+                                                                    )}
+                                                                    
+                                                                    {/* Completion Attachments */}
+                                                                    {assignment.completion_attachments && Array.isArray(assignment.completion_attachments) && assignment.completion_attachments.length > 0 && (
+                                                                        <div className="mt-3 pt-3 border-t border-green-200 dark:border-green-900/30">
+                                                                            <p className="text-xs font-medium text-muted-foreground mb-2">Completion Attachments</p>
+                                                                            <div className="flex flex-wrap gap-2">
+                                                                                {assignment.completion_attachments.map((path: string, attIdx: number) => {
+                                                                                    const fileName = path.split('/').pop() || `attachment-${attIdx}`;
+                                                                                    const fileUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/attachments/${path}`;
+                                                                                    return (
+                                                                                        <a
+                                                                                            key={attIdx}
+                                                                                            href={fileUrl}
+                                                                                            target="_blank"
+                                                                                            rel="noopener noreferrer"
+                                                                                            className="inline-flex items-center gap-2 text-sm bg-white dark:bg-background hover:bg-green-50 dark:hover:bg-green-950/30 border border-green-200 dark:border-green-900/30 px-3 py-2 rounded-lg transition-colors"
+                                                                                        >
+                                                                                            {getFileIcon(assignment.completion_attachments?.[attIdx] || '')}
+                                                                                            <span className="max-w-[150px] truncate">{fileName}</span>
+                                                                                            <Download className="h-3 w-3 text-muted-foreground" />
+                                                                                        </a>
+                                                                                    );
+                                                                                })}
+                                                                            </div>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                </>
+                                            );
+                                        })()}
                                     </>
                                 )}
                             </TabsContent>

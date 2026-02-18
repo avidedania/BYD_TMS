@@ -78,8 +78,9 @@ export default function ReportsPage() {
             alert('Please generate a report first');
             return;
         }
-
-        ExportHelpers[selectedReport](reportData, format);
+        // Map report type to ExportHelpers key (time_tracking -> timeEntries)
+        const exportKey = selectedReport === 'time_tracking' ? 'timeEntries' : selectedReport;
+        ExportHelpers[exportKey](reportData, format);
     };
 
     const selectedReportInfo = reports.find(r => r.id === selectedReport);

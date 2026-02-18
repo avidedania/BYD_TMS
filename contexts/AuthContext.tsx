@@ -15,7 +15,7 @@ interface User {
 interface AuthContextType {
     user: User | null;
     loading: boolean;
-    login: (email: string, role: 'admin' | 'contributor' | 'client') => Promise<void>;
+    login: (email: string, role: 'admin' | 'contributor' | 'client', password: string) => Promise<void>;
     logout: () => void;
     updateUser: (updates: Partial<User>) => void;
     isAuthenticated: boolean;
@@ -42,12 +42,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setLoading(false);
     }, []);
 
-    const login = async (email: string, role: 'admin' | 'contributor' | 'client') => {
+    const login = async (email: string, role: 'admin' | 'contributor' | 'client', password: string) => {
         try {
             const response = await fetch('/api/auth/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, role }),
+                body: JSON.stringify({ email, role, password }),
             });
 
             const data = await response.json();

@@ -280,29 +280,28 @@ export async function POST(request: Request) {
         
         console.log('Process IDs to link:', process_ids)
 
-        // Generate job number
-        const currentYear = new Date().getFullYear()
-        
+        // Generate job number in dd-mm-yy format (e.g. 14-02-26); same-day jobs get suffix -2, -3, ...
+        const now = new Date()
+        const dd = String(now.getDate()).padStart(2, '0')
+        const mm = String(now.getMonth() + 1).padStart(2, '0')
+        const yy = String(now.getFullYear()).slice(-2)
+        const datePrefix = `${dd}-${mm}-${yy}`
+
         const { data: existingJobs, error: countError } = await supabase
             .from('jobs')
             .select('job_number')
-            .like('job_number', `JOB-${currentYear}-%`)
-        
-        let nextSeq = 1
+            .like('job_number', `${datePrefix}%`)
+
+        let jobNumber = datePrefix
         if (!countError && existingJobs && existingJobs.length > 0) {
-            const sequences = existingJobs
-                .map(j => {
-                    const match = j.job_number?.match(/-(\d+)$/)
-                    return match ? parseInt(match[1]) : 0
-                })
-                .filter(n => !isNaN(n))
-            
-            if (sequences.length > 0) {
-                nextSeq = Math.max(...sequences) + 1
-            }
+            const suffixes = existingJobs.map(j => {
+                if (j.job_number === datePrefix) return 1
+                const match = j.job_number?.match(new RegExp(`^${datePrefix.replace(/-/g, '\\-')}-(\\d+)$`))
+                return match ? parseInt(match[1], 10) : 0
+            }).filter(n => !isNaN(n))
+            const nextSuffix = suffixes.length > 0 ? Math.max(...suffixes) + 1 : 2
+            jobNumber = `${datePrefix}-${nextSuffix}`
         }
-        
-        const jobNumber = `JOB-${currentYear}-${nextSeq.toString().padStart(3, '0')}`
 
         // Insert job
         const { data: job, error } = await supabase

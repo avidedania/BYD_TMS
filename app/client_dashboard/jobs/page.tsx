@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { Loader2, Briefcase, Building2, Calendar, Clock, ChevronRight, Search, FileText, MessageSquare, History, User, Users, CheckCircle2, Circle, AlertTriangle } from "lucide-react";
+import { Loader2, Briefcase, Building2, Calendar, Clock, ChevronRight, Search, FileText, MessageSquare, History, User, Users, CheckCircle2, Circle, AlertTriangle, Paperclip, Download } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -489,6 +489,59 @@ export default function ClientJobsPage() {
                                                 <span className="text-xs text-muted-foreground">Description:</span>
                                                 <p className="text-sm mt-1">{selectedAssignment.description}</p>
                                             </div>
+                                        )}
+
+                                        {/* Completed Process Attachments & Notes */}
+                                        {selectedAssignment.status === 'completed' && (
+                                            (selectedAssignment.completion_notes || 
+                                             (selectedAssignment.completion_attachments && 
+                                              Array.isArray(selectedAssignment.completion_attachments) && 
+                                              selectedAssignment.completion_attachments.length > 0)) && (
+                                                <div className="pt-3 border-t">
+                                                    <div className="flex items-center gap-2 mb-3">
+                                                        <CheckCircle2 className="h-4 w-4 text-green-500" />
+                                                        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Completion Details</span>
+                                                    </div>
+                                                    
+                                                    {/* Completion Notes */}
+                                                    {selectedAssignment.completion_notes && (
+                                                        <div className="mb-3">
+                                                            <span className="text-xs text-muted-foreground">Completion Notes:</span>
+                                                            <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900/30 rounded-lg p-3 mt-1">
+                                                                <p className="text-sm">{selectedAssignment.completion_notes}</p>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                    
+                                                    {/* Completion Attachments */}
+                                                    {selectedAssignment.completion_attachments && 
+                                                     Array.isArray(selectedAssignment.completion_attachments) && 
+                                                     selectedAssignment.completion_attachments.length > 0 && (
+                                                        <div>
+                                                            <span className="text-xs text-muted-foreground">Completion Attachments:</span>
+                                                            <div className="flex flex-wrap gap-2 mt-2">
+                                                                {selectedAssignment.completion_attachments.map((path: string, index: number) => {
+                                                                    const fileName = path.split('/').pop() || `attachment-${index}`;
+                                                                    const fileUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/attachments/${path}`;
+                                                                    return (
+                                                                        <a 
+                                                                            key={index}
+                                                                            href={fileUrl}
+                                                                            target="_blank"
+                                                                            rel="noopener noreferrer"
+                                                                            className="inline-flex items-center gap-2 text-sm bg-green-50 dark:bg-green-950/20 hover:bg-green-100 dark:hover:bg-green-950/30 border border-green-200 dark:border-green-900/30 px-3 py-2 rounded-lg transition-colors"
+                                                                        >
+                                                                            <Paperclip className="h-4 w-4 text-green-600 dark:text-green-400" />
+                                                                            {fileName}
+                                                                            <Download className="h-3 w-3 text-muted-foreground" />
+                                                                        </a>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )
                                         )}
                                     </div>
                                 )}
