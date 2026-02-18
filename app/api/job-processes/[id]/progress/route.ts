@@ -11,7 +11,7 @@ const progressSchema = z.object({
 // PATCH /api/job-processes/[id]/progress
 export async function PATCH(
     request: Request,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> }
 ) {
     try {
         const supabase = await createClient();
@@ -22,6 +22,7 @@ export async function PATCH(
             return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
         }
 
+        const { id } = await params;
         const body = await request.json();
         const validatedData = progressSchema.parse(body);
 
@@ -33,7 +34,7 @@ export async function PATCH(
                 ...(validatedData.status ? { status: validatedData.status } : {}),
                 updated_at: new Date().toISOString()
             })
-            .eq('job_process_id', params.id)
+            .eq('job_process_id', id)
             .eq('contributor_id', user.id) // Ensure updating own assignment
             .select()
             .single();

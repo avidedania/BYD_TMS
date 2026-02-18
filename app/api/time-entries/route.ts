@@ -279,10 +279,10 @@ export async function POST(request: Request) {
 }
 
 // PUT /api/time-entries/[id]
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
     // Basic implementation for stopping timer (updating end_time)
     try {
-        const { id } = params;
+        const { id } = await params;
         const body = await request.json();
 
         const supabase = createClient(
