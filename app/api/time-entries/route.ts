@@ -277,30 +277,3 @@ export async function POST(request: Request) {
         )
     }
 }
-
-// PUT /api/time-entries/[id]
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-    // Basic implementation for stopping timer (updating end_time)
-    try {
-        const { id } = await params;
-        const body = await request.json();
-
-        const supabase = createClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.SUPABASE_SERVICE_ROLE_KEY!
-        );
-
-        const { data, error } = await supabase
-            .from('time_entries')
-            .update(body)
-            .eq('id', id)
-            .select()
-            .single();
-
-        if (error) throw error;
-
-        return NextResponse.json({ success: true, data });
-    } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-    }
-}
