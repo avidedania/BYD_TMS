@@ -161,7 +161,7 @@ class CacheManager {
   /**
    * Generate cache key from parts
    */
-  static key(...parts: (string | number | null | undefined)[]): string {
+  key(...parts: (string | number | null | undefined)[]): string {
     return parts.filter(Boolean).join(':');
   }
 }

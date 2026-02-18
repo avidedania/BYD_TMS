@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
         const { searchParams } = new URL(request.url)
         const includeInactive = searchParams.get('include_inactive') === 'true'
 
-        const supabase = createClient(
+        const supabase: SupabaseClient = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.SUPABASE_SERVICE_ROLE_KEY!,
             {
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
         const body = await request.json()
         const validatedData = createProcessSchema.parse(body)
 
-        const supabase = createClient(
+        const supabase: SupabaseClient = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.SUPABASE_SERVICE_ROLE_KEY!,
             {
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
 
         if (error instanceof z.ZodError) {
             return NextResponse.json(
-                { success: false, error: error.errors[0].message },
+                { success: false, error: error.issues[0].message },
                 { status: 400 }
             )
         }
@@ -121,7 +121,7 @@ export async function PUT(request: Request) {
 
         const validatedData = updateProcessSchema.parse(updateData)
 
-        const supabase = createClient(
+        const supabase: SupabaseClient = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.SUPABASE_SERVICE_ROLE_KEY!,
             {
@@ -150,7 +150,7 @@ export async function PUT(request: Request) {
 
         if (error instanceof z.ZodError) {
             return NextResponse.json(
-                { success: false, error: error.errors[0].message },
+                { success: false, error: error.issues[0].message },
                 { status: 400 }
             )
         }
@@ -175,7 +175,7 @@ export async function DELETE(request: Request) {
             )
         }
 
-        const supabase = createClient(
+        const supabase: SupabaseClient = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.SUPABASE_SERVICE_ROLE_KEY!,
             {

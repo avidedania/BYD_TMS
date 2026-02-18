@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
-import { ActivityLogger, getCurrentUserInfo } from '@/lib/activity-logger';
+import { getCurrentUserInfo, logActivity } from '@/lib/activity-logger';
 
 export async function DELETE(
     request: Request,
@@ -8,7 +8,7 @@ export async function DELETE(
 ) {
     try {
         const { id } = await params;
-        const supabase = createClient();
+        const supabase = await createClient();
 
         // 1. Get attachment details to find storage path and parent info
         const { data: attachment, error: fetchError } = await supabase
@@ -52,7 +52,7 @@ export async function DELETE(
         // 4. Log Activity
         const userInfo = await getCurrentUserInfo();
         if (userInfo) {
-            await ActivityLogger.logActivity({
+            await logActivity({
                 user_id: userInfo.id,
                 user_type: userInfo.type,
                 action: 'deleted_file',
