@@ -94,11 +94,12 @@ export function DashboardCharts() {
 
     // Transform job stats for bar chart
     // Filter out zero values and show only statuses with data
+    const cancelledCount = analytics.jobStats.cancelled ?? 0;
     const jobStatusData = [
         { name: "In Progress", value: analytics.jobStats.in_progress },
         { name: "Completed", value: analytics.jobStats.completed },
         { name: "On Hold", value: analytics.jobStats.on_hold },
-        ...(analytics.jobStats.cancelled > 0 ? [{ name: "Cancelled", value: analytics.jobStats.cancelled }] : []),
+        ...(cancelledCount > 0 ? [{ name: "Cancelled", value: cancelledCount }] : []),
     ].filter(item => item.value > 0); // Only show statuses with data
 
     // Transform priority stats for pie chart

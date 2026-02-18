@@ -7,7 +7,7 @@ interface User {
     id: string;
     email: string;
     full_name: string;
-    role: 'admin' | 'contributor' | 'client';
+    role: 'admin' | 'contributor' | 'client' | 'employee'; // 'employee' for legacy sessions (treated as contributor)
     company_name?: string; // For clients
     department?: string; // For contributors
 }

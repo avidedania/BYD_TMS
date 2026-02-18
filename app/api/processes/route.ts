@@ -77,7 +77,7 @@ export async function POST(request: Request) {
             }
         )
 
-        const { data: process, error } = await supabase
+        const { data: processRecord, error } = await supabase
             .from('processes')
             .insert(validatedData)
             .select()
@@ -87,7 +87,7 @@ export async function POST(request: Request) {
 
         return NextResponse.json({
             success: true,
-            data: process,
+            data: processRecord,
         }, { status: 201 })
     } catch (error: any) {
         console.error('Error creating process:', error)
@@ -132,7 +132,7 @@ export async function PUT(request: Request) {
             }
         )
 
-        const { data: process, error } = await supabase
+        const { data: processRecord, error } = await supabase
             .from('processes')
             .update(validatedData)
             .eq('id', id)
@@ -143,7 +143,7 @@ export async function PUT(request: Request) {
 
         return NextResponse.json({
             success: true,
-            data: process,
+            data: processRecord,
         })
     } catch (error: any) {
         console.error('Error updating process:', error)

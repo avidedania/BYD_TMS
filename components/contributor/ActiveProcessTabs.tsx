@@ -21,6 +21,8 @@ import { getJobProcessDisplayName } from "@/lib/process-display";
 interface ActiveTimer {
     id: string; // time_entry id
     start_time: string;
+    paused_at?: string | null;
+    accumulated_duration_minutes?: number | null;
     job_process_assignment?: {
         id: string;
         job_process?: {
