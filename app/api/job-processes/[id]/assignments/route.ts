@@ -10,7 +10,7 @@ const assignSchema = z.object({
 // GET /api/job-processes/[id]/assignments
 export async function GET(
     request: Request,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> }
 ) {
     try {
         const supabase = await createClient();
@@ -21,13 +21,14 @@ export async function GET(
             return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
         }
 
+        const { id } = await params;
         const { data: assignments, error } = await supabase
             .from('job_process_assignments')
             .select(`
                 *,
                 contributor:employees(id, full_name, email)
             `)
-            .eq('job_process_id', params.id);
+            .eq('job_process_id', id);
 
         if (error) throw error;
 
@@ -47,7 +48,7 @@ export async function GET(
 // POST /api/job-processes/[id]/assignments
 export async function POST(
     request: Request,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> }
 ) {
     try {
         const supabase = await createClient();
@@ -69,13 +70,14 @@ export async function POST(
             return NextResponse.json({ success: false, error: 'Forbidden. Only admins can assign contributors.' }, { status: 403 });
         }
 
+        const { id } = await params;
         const body = await request.json();
         const validatedData = assignSchema.parse(body);
 
         const { data: assignment, error } = await supabase
             .from('job_process_assignments')
             .insert({
-                job_process_id: params.id,
+                job_process_id: id,
                 contributor_id: validatedData.contributor_id,
                 status: 'pending',
                 progress: 0
@@ -113,7 +115,7 @@ export async function POST(
 // DELETE /api/job-processes/[id]/assignments?contributor_id=...
 export async function DELETE(
     request: Request,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> }
 ) {
     try {
         const { searchParams } = new URL(request.url);
@@ -123,6 +125,7 @@ export async function DELETE(
             return NextResponse.json({ success: false, error: 'Contributor ID is required' }, { status: 400 });
         }
 
+        const { id } = await params;
         const supabase = await createClient();
 
         // Check authentication & admin status
@@ -145,7 +148,7 @@ export async function DELETE(
         const { error } = await supabase
             .from('job_process_assignments')
             .delete()
-            .eq('job_process_id', params.id)
+            .eq('job_process_id', id)
             .eq('contributor_id', contributor_id);
 
         if (error) throw error;

@@ -34,7 +34,7 @@ class CacheManager {
         Redis = redisModule.Redis;
       } catch (importError: any) {
         // Package not installed - this is fine, we'll use memory cache
-        if (importError.code === 'MODULE_NOT_FOUND') {
+        if (importError.code === 'MODULE_NOT_FOUND' || importError.message?.includes('Cannot find module')) {
           console.warn('@upstash/redis not installed. Using in-memory cache.');
           this.enabled = true;
           return;
