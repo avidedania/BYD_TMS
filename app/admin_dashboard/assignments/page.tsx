@@ -65,6 +65,7 @@ interface JobProcess {
         name: string;
         sequence_number: number;
     };
+    assignments?: Array<{ status?: string }>;
 }
 
 interface Contributor {
