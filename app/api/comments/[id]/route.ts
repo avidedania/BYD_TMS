@@ -4,11 +4,11 @@ import { NextRequest, NextResponse } from "next/server";
 // PUT /api/comments/[id] - Update a comment
 export async function PUT(
     request: NextRequest,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> }
 ) {
     try {
         const supabase = await createClient();
-        const { id } = params;
+        const { id } = await params;
         const body = await request.json();
         const { comment_text } = body;
 
@@ -94,11 +94,11 @@ export async function PUT(
 // DELETE /api/comments/[id] - Delete a comment
 export async function DELETE(
     request: NextRequest,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> }
 ) {
     try {
         const supabase = await createClient();
-        const { id } = params;
+        const { id } = await params;
 
         // Get current user - try Supabase Auth first, then fallback to header
         let userId: string | null = null;

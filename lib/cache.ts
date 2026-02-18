@@ -27,7 +27,21 @@ class CacheManager {
   private async initRedis() {
     try {
       // Dynamic import to avoid errors if package not installed
-      const { Redis } = await import('@upstash/redis');
+      // Check if package exists first
+      let Redis;
+      try {
+        const redisModule = await import('@upstash/redis');
+        Redis = redisModule.Redis;
+      } catch (importError: any) {
+        // Package not installed - this is fine, we'll use memory cache
+        if (importError.code === 'MODULE_NOT_FOUND') {
+          console.warn('@upstash/redis not installed. Using in-memory cache.');
+          this.enabled = true;
+          return;
+        }
+        throw importError;
+      }
+      
       this.redis = new Redis({
         url: process.env.UPSTASH_REDIS_REST_URL!,
         token: process.env.UPSTASH_REDIS_REST_TOKEN!,
