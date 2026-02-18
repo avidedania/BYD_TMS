@@ -18,9 +18,12 @@ const updateProcessSchema = z.object({
     is_active: z.boolean().optional(),
 })
 
-// GET /api/processes
-export async function GET() {
+// GET /api/processes - only active processes by default (journey mapping list)
+export async function GET(request: Request) {
     try {
+        const { searchParams } = new URL(request.url)
+        const includeInactive = searchParams.get('include_inactive') === 'true'
+
         const supabase = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -32,10 +35,14 @@ export async function GET() {
             }
         )
 
-        const { data: processes, error } = await supabase
+        let query = supabase
             .from('processes')
             .select('*')
             .order('sequence_number', { ascending: true })
+        if (!includeInactive) {
+            query = query.eq('is_active', true)
+        }
+        const { data: processes, error } = await query
 
         if (error) throw error
 

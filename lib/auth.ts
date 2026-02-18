@@ -39,7 +39,7 @@ export function getRedirectUrl(userType: UserType): string {
         case 'admin':
             return '/admin_dashboard'
         case 'employee':
-            return '/employee_dashboard'
+            return '/contributor_dashboard'
         case 'client':
             return '/client_dashboard'
         default:

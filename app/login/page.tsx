@@ -14,6 +14,7 @@ export default function LoginPage() {
     const { login } = useAuth();
     const { toast } = useToast();
     const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
     const [role, setRole] = useState<'admin' | 'contributor' | 'client'>('contributor');
     const [loading, setLoading] = useState(false);
 
@@ -28,10 +29,18 @@ export default function LoginPage() {
             });
             return;
         }
+        if (!password) {
+            toast({
+                title: "Error",
+                description: "Please enter your password",
+                variant: "destructive",
+            });
+            return;
+        }
 
         setLoading(true);
         try {
-            await login(email, role);
+            await login(email, role, password);
             toast({
                 title: "Login Successful",
                 description: `Welcome back!`,
@@ -39,7 +48,7 @@ export default function LoginPage() {
         } catch (error: any) {
             toast({
                 title: "Login Failed",
-                description: error.message || "Invalid email or role",
+                description: error.message || "Invalid email, password, or role",
                 variant: "destructive",
             });
         } finally {
@@ -93,6 +102,19 @@ export default function LoginPage() {
                             />
                         </div>
 
+                        <div className="space-y-2">
+                            <Label htmlFor="password">Password</Label>
+                            <Input
+                                id="password"
+                                type="password"
+                                placeholder="••••••••"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                disabled={loading}
+                                required
+                            />
+                        </div>
+
                         <Button
                             type="submit"
                             className="w-full"
@@ -112,7 +134,7 @@ export default function LoginPage() {
                         </Button>
 
                         <div className="text-center text-sm text-muted-foreground mt-4">
-                            <p>Enter your registered email to access your dashboard</p>
+                            <p>Use the password assigned to you. You can change it after logging in from Profile.</p>
                         </div>
                     </form>
                 </CardContent>

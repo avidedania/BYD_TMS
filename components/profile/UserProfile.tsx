@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
 import { ProfilePictureUpload } from "./ProfilePictureUpload";
+import { PasswordChangeForm } from "./PasswordChangeForm";
 
 const profileSchema = z.object({
     full_name: z.string().min(2, "Name must be at least 2 characters"),
@@ -225,6 +226,9 @@ export function UserProfile() {
                             </Button>
                         </form>
                     </Form>
+
+                    {/* Change password - users can set their own password after login */}
+                    <PasswordChangeForm />
                 </CardContent>
             </Card>
         </div>

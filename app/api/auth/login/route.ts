@@ -5,12 +5,13 @@ import { z } from 'zod';
 const loginSchema = z.object({
     email: z.string().email('Invalid email address'),
     role: z.enum(['admin', 'contributor', 'client']),
+    password: z.string().min(1, 'Password is required'),
 });
 
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { email: rawEmail, role } = loginSchema.parse(body);
+        const { email: rawEmail, role, password } = loginSchema.parse(body);
         const email = rawEmail.toLowerCase();
 
         const supabase = createClient(
@@ -24,54 +25,69 @@ export async function POST(request: Request) {
             }
         );
 
-        // Query the appropriate table based on role
+        // Verify password with Supabase Auth
+        const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+            email,
+            password,
+        });
+
+        if (authError || !authData.user) {
+            return NextResponse.json(
+                { success: false, error: 'Invalid email or password' },
+                { status: 401 }
+            );
+        }
+
+        // Look up user in the chosen role table by email
+        // Service role key bypasses RLS, so this should work even with the session from signIn
         let user = null;
         let error = null;
 
+        // Case-insensitive email lookup (DB may store different casing)
         if (role === 'admin') {
-            // Check admins table for admin users
             const { data, error: queryError } = await supabase
                 .from('admins')
                 .select('id, email, full_name')
-                .eq('email', email)
-                .single();
-
+                .ilike('email', email)
+                .maybeSingle();
             user = data;
             error = queryError;
         } else if (role === 'contributor') {
             const { data, error: queryError } = await supabase
                 .from('employees')
                 .select('id, email, full_name, department')
-                .eq('email', email)
-                .single();
-
+                .ilike('email', email)
+                .maybeSingle();
             user = data;
             error = queryError;
         } else if (role === 'client') {
             const { data, error: queryError } = await supabase
                 .from('clients')
                 .select('id, email, full_name, company_name')
-                .eq('email', email)
-                .single();
-
+                .ilike('email', email)
+                .maybeSingle();
             user = data;
             error = queryError;
         }
 
-        if (error || !user) {
+        if (error) {
+            console.error('Login role lookup error:', role, error);
             return NextResponse.json(
-                {
-                    success: false,
-                    error: `No ${role} found with this email address`
-                },
+                { success: false, error: `Could not find ${role} account. ${error.message}` },
+                { status: 404 }
+            );
+        }
+        if (!user) {
+            return NextResponse.json(
+                { success: false, error: `No ${role} found for this account` },
                 { status: 404 }
             );
         }
 
         return NextResponse.json({
             success: true,
-            user: user,
-            role: role,
+            user,
+            role,
         });
 
     } catch (error: any) {

@@ -6,10 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import { Loader2, Lock } from "lucide-react";
 
 export function PasswordChangeForm() {
     const { toast } = useToast();
+    const { user } = useAuth();
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         current_password: "",
@@ -41,9 +43,11 @@ export function PasswordChangeForm() {
 
         setLoading(true);
         try {
+            const headers: Record<string, string> = { "Content-Type": "application/json" };
+            if (user?.id) headers["x-user-id"] = user.id;
             const response = await fetch("/api/profile/password", {
                 method: "PUT",
-                headers: { "Content-Type": "application/json" },
+                headers,
                 body: JSON.stringify({
                     current_password: formData.current_password,
                     new_password: formData.new_password,

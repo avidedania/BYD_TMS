@@ -1,11 +1,19 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { withCache, cache } from "@/lib/cache";
 
 // GET /api/analytics - Get analytics data for dashboard charts
 export async function GET() {
     try {
-        // Use service role client to bypass RLS
-        const supabase = createClient(
+        // Cache key for analytics (expensive query)
+        const cacheKey = cache.key('analytics', 'dashboard');
+
+        // Use cache with 5 minute TTL (analytics don't need real-time updates)
+        const analyticsData = await withCache(
+            cacheKey,
+            async () => {
+                // Use service role client to bypass RLS
+                const supabase = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.SUPABASE_SERVICE_ROLE_KEY!,
             {
@@ -164,15 +172,21 @@ export async function GET() {
             high: highPriority || 0,
         };
 
+                return {
+                    taskStats, // Frontend expects this key, but values are now processes
+                    jobStats,
+                    employeeWorkload: employeeWorkloadArray,
+                    timeTracking: timeTrackingData,
+                    priorityStats,
+                };
+            },
+            { ttl: 300 } // 5 minutes cache
+        );
+
         return NextResponse.json({
             success: true,
-            data: {
-                taskStats, // Frontend expects this key, but values are now processes
-                jobStats,
-                employeeWorkload: employeeWorkloadArray,
-                timeTracking: timeTrackingData,
-                priorityStats,
-            }
+            data: analyticsData,
+            cached: true, // Indicate this is cached
         });
     } catch (error: any) {
         console.error("Error fetching analytics:", error);
