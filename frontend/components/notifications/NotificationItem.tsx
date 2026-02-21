@@ -63,6 +63,7 @@ export function NotificationItem({ notification, onRead }: NotificationItemProps
             try {
                 const response = await fetch(`/api/notifications/${notification.id}/read`, {
                     method: "PUT",
+                    credentials: "include",
                 });
 
                 if (response.ok) {

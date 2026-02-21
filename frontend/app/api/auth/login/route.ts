@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { createServerClient } from '@supabase/ssr';
 import { createServiceRoleClient } from '@/lib/supabase/service';
 import { isLoginRateLimited } from '@/lib/rate-limit';
 
@@ -25,9 +26,26 @@ export async function POST(request: Request) {
             );
         }
 
-        const supabase = createServiceRoleClient();
+        // Build response we'll return so we can attach Set-Cookie to it
+        const response = NextResponse.json({ success: false });
+        const supabase = createServerClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+            {
+                cookies: {
+                    getAll() {
+                        return request.cookies.getAll();
+                    },
+                    setAll(cookiesToSet) {
+                        cookiesToSet.forEach(({ name, value, options }) =>
+                            response.cookies.set(name, value, options)
+                        );
+                    },
+                },
+            }
+        );
 
-        // Verify password with Supabase Auth
+        // Sign in with Supabase Auth so session is stored in cookies (fixes 401 on /api/notifications etc.)
         const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
             email,
             password,
@@ -40,14 +58,12 @@ export async function POST(request: Request) {
             );
         }
 
-        // Look up user in the chosen role table by email
-        // Service role key bypasses RLS, so this should work even with the session from signIn
+        const serviceSupabase = createServiceRoleClient();
         let user = null;
         let error = null;
 
-        // Case-insensitive email lookup (DB may store different casing)
         if (role === 'admin') {
-            const { data, error: queryError } = await supabase
+            const { data, error: queryError } = await serviceSupabase
                 .from('admins')
                 .select('id, email, full_name')
                 .ilike('email', email)
@@ -55,7 +71,7 @@ export async function POST(request: Request) {
             user = data;
             error = queryError;
         } else if (role === 'contributor') {
-            const { data, error: queryError } = await supabase
+            const { data, error: queryError } = await serviceSupabase
                 .from('employees')
                 .select('id, email, full_name, department, can_assign_jobs')
                 .ilike('email', email)
@@ -63,7 +79,7 @@ export async function POST(request: Request) {
             user = data;
             error = queryError;
         } else if (role === 'client') {
-            const { data, error: queryError } = await supabase
+            const { data, error: queryError } = await serviceSupabase
                 .from('clients')
                 .select('id, email, full_name, company_name')
                 .ilike('email', email)
@@ -86,11 +102,12 @@ export async function POST(request: Request) {
             );
         }
 
-        return NextResponse.json({
-            success: true,
-            user,
-            role,
+        // Return JSON success with the same cookies (session) we set during signIn
+        const finalResponse = NextResponse.json({ success: true, user, role });
+        response.cookies.getAll().forEach((cookie) => {
+            finalResponse.cookies.set(cookie.name, cookie.value, { path: '/' });
         });
+        return finalResponse;
 
     } catch (error: any) {
         console.error('Login error:', error);

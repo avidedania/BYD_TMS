@@ -18,12 +18,9 @@ export async function PUT(request: NextRequest) {
         // Update all unread notifications
         const { error } = await supabase
             .from("notifications")
-            .update({
-                read: true,
-                // read_at: new Date().toISOString() // Schema doesn't have read_at, so removing it or we should have added it. Plan didn't specifiy read_at.
-            })
+            .update({ is_read: true })
             .eq("user_id", user.id)
-            .eq("read", false);
+            .eq("is_read", false);
 
         if (error) {
             console.error("Error marking all notifications as read:", error);

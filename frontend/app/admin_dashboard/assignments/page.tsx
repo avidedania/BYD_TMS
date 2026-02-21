@@ -188,7 +188,7 @@ export default function AssignProcessPage() {
     // Fetch assignments only (for real-time updates)
     const fetchAssignments = useCallback(async () => {
         try {
-            const res = await fetch('/api/job-process-assignments');
+            const res = await fetch('/api/job-process-assignments', { credentials: 'include' });
             const data = await res.json();
             if (data.success) {
                 setAssignments(data.data || []);
@@ -213,11 +213,11 @@ export default function AssignProcessPage() {
             setLoading(true);
             try {
                 const [assignmentsRes, clientsRes, jobsRes, contributorsRes, processesRes] = await Promise.all([
-                    fetch('/api/job-process-assignments'),
-                    fetch('/api/clients?status=active'),
-                    fetch('/api/jobs'),
-                    fetch('/api/employees'),
-                    fetch('/api/processes')
+                    fetch('/api/job-process-assignments', { credentials: 'include' }),
+                    fetch('/api/clients?status=active', { credentials: 'include' }),
+                    fetch('/api/jobs', { credentials: 'include' }),
+                    fetch('/api/employees', { credentials: 'include' }),
+                    fetch('/api/processes', { credentials: 'include' })
                 ]);
 
                 const [assignmentsData, clientsData, jobsData, contributorsData, processesData] = await Promise.all([
@@ -424,6 +424,7 @@ export default function AssignProcessPage() {
                 fetch('/api/job-process-assignments', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
                     body: JSON.stringify({
                         job_process_id: jobProcessIdToUse,
                         contributor_id: contributorId,
@@ -578,6 +579,7 @@ export default function AssignProcessPage() {
             const response = await fetch('/api/job-process-assignments', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
                 body: JSON.stringify({
                     id: editingAssignment.id,
                     status: editStatus,
@@ -621,6 +623,7 @@ export default function AssignProcessPage() {
         try {
             const response = await fetch(`/api/job-process-assignments?id=${assignmentId}`, {
                 method: 'DELETE',
+                credentials: 'include',
             });
             const data = await response.json();
 

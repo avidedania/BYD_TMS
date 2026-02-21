@@ -17,7 +17,7 @@ export function NotificationBell() {
     // Fetch unread count
     const fetchUnreadCount = async () => {
         try {
-            const response = await fetch("/api/notifications?unread_only=true");
+            const response = await fetch("/api/notifications?unread_only=true", { credentials: "include" });
             const data = await response.json();
 
             if (data.success) {

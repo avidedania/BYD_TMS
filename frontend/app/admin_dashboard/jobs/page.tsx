@@ -12,7 +12,7 @@ import { AddEditJobDialog } from "@/components/jobs/AddEditJobDialog";
 import { JobDetailsDialog } from "@/components/jobs/JobDetailsDialog";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
-import { Pencil, Trash2, Plus, Search, Loader2, Briefcase, Download } from "lucide-react";
+import { Pencil, Trash2, Plus, Search, Loader2, Briefcase, Download, UserPlus } from "lucide-react";
 import { ExportButton } from "@/components/export/ExportButton";
 import { Progress } from "@/components/ui/progress";
 
@@ -123,6 +123,12 @@ export default function JobsPage() {
                     <p className="text-muted-foreground">Manage jobs and projects</p>
                 </div>
                 <div className="flex gap-2">
+                    <Button variant="outline" asChild>
+                        <Link href="/admin_dashboard/assignments">
+                            <UserPlus className="mr-2 h-4 w-4" />
+                            Assign process
+                        </Link>
+                    </Button>
                     <Button variant="outline" asChild>
                         <Link href="/admin_dashboard/bulk-download">
                             <Download className="mr-2 h-4 w-4" />
