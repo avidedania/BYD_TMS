@@ -114,13 +114,13 @@ export default function EmployeesPage() {
     const departments = Array.from(new Set(employees.map((e) => e.department))).filter(Boolean);
 
     return (
-        <div className="p-8 space-y-6">
-            <div className="flex items-center justify-between">
+        <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold">Contributors</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold">Contributors</h1>
                     <p className="text-muted-foreground">Manage your contributor accounts</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <ExportButton data={employees} entityType="employees" />
                     <Button onClick={() => setIsAddDialogOpen(true)}>
                         <Plus className="mr-2 h-4 w-4" />
@@ -138,8 +138,8 @@ export default function EmployeesPage() {
                 </CardHeader>
                 <CardContent>
                     {/* Filters */}
-                    <div className="flex gap-4 mb-6">
-                        <div className="flex-1 relative">
+                    <div className="flex flex-wrap gap-3 sm:gap-4 mb-6">
+                        <div className="flex-1 min-w-[200px] relative">
                             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="Search by name or email..."
@@ -150,7 +150,7 @@ export default function EmployeesPage() {
                         </div>
 
                         <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
-                            <SelectTrigger className="w-[180px]">
+                            <SelectTrigger className="w-full sm:w-[180px]">
                                 <SelectValue placeholder="Department" />
                             </SelectTrigger>
                             <SelectContent>
@@ -183,8 +183,8 @@ export default function EmployeesPage() {
                             </Button>
                         </div>
                     ) : (
-                        <div className="rounded-md border">
-                            <Table>
+                        <div className="rounded-md border overflow-x-auto">
+                            <Table className="min-w-[500px]">
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Name</TableHead>

@@ -146,10 +146,10 @@ export default function AdminDashboardPage() {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="p-4 sm:p-6 lg:p-8 space-y-6">
 
             {/* Stats Grid - Clickable Cards */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {statsCards.map((stat) => (
                     <Link key={stat.title} href={stat.href}>
                         <Card className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:border-primary/50 group">
@@ -208,8 +208,8 @@ export default function AdminDashboardPage() {
                                     <p>No active processes</p>
                                 </div>
                             ) : (
-                                <div className="space-y-3">
-                                    <Table>
+                                <div className="space-y-3 overflow-x-auto -mx-4 sm:mx-0">
+                                    <Table className="min-w-[600px]">
                                         <TableHeader>
                                             <TableRow>
                                                 <TableHead>Process</TableHead>

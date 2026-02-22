@@ -112,13 +112,13 @@ export default function ClientsPage() {
     };
 
     return (
-        <div className="p-8 space-y-6">
-            <div className="flex items-center justify-between">
+        <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold">Clients</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold">Clients</h1>
                     <p className="text-muted-foreground">Manage your client accounts</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <ExportButton data={clients} entityType="clients" />
                     <Button onClick={() => setIsAddDialogOpen(true)}>
                         <Plus className="mr-2 h-4 w-4" />
@@ -134,8 +134,8 @@ export default function ClientsPage() {
                 </CardHeader>
                 <CardContent>
                     {/* Filters */}
-                    <div className="flex gap-4 mb-6">
-                        <div className="flex-1 relative">
+                    <div className="flex flex-wrap gap-3 sm:gap-4 mb-6">
+                        <div className="flex-1 min-w-[200px] relative">
                             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="Search by name, email, or company..."
@@ -146,7 +146,7 @@ export default function ClientsPage() {
                         </div>
 
                         <Select value={statusFilter} onValueChange={setStatusFilter}>
-                            <SelectTrigger className="w-[150px]">
+                            <SelectTrigger className="w-full sm:w-[150px]">
                                 <SelectValue placeholder="Status" />
                             </SelectTrigger>
                             <SelectContent>
@@ -176,8 +176,8 @@ export default function ClientsPage() {
                             </Button>
                         </div>
                     ) : (
-                        <div className="rounded-md border">
-                            <Table>
+                        <div className="rounded-md border overflow-x-auto">
+                            <Table className="min-w-[600px]">
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Name</TableHead>

@@ -12,7 +12,8 @@ import {
     Calendar,
     ArrowUpRight,
     ArrowRight,
-    Loader2
+    Loader2,
+    X
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,6 +22,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 interface DashboardStats {
     totalJobs: number;
@@ -59,6 +61,15 @@ export default function ContributorDashboardPage() {
         completionRate: 0,
     });
     const [recentProcesses, setRecentProcesses] = useState<RecentProcess[]>([]);
+    const [bannerDismissed, setBannerDismissed] = useState(() => {
+        if (typeof window === "undefined") return false;
+        return sessionStorage.getItem("contributor_pending_overdue_banner_dismissed") === "1";
+    });
+
+    const handleDismissBanner = () => {
+        setBannerDismissed(true);
+        sessionStorage.setItem("contributor_pending_overdue_banner_dismissed", "1");
+    };
 
     useEffect(() => {
         if (user?.id) {
@@ -184,8 +195,52 @@ export default function ContributorDashboardPage() {
         );
     }
 
+    const showPendingOverdueBanner =
+        !bannerDismissed && (stats.pendingProcesses > 0 || stats.overdueProcesses > 0);
+
     return (
         <div className="space-y-6">
+            {/* Pending / Overdue notification banner */}
+            {showPendingOverdueBanner && (
+                <Alert variant="default" className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-500/30">
+                    <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    <div className="flex flex-1 items-center justify-between gap-4">
+                        <div>
+                            <AlertTitle className="text-amber-800 dark:text-amber-200">
+                                Tasks need your attention
+                            </AlertTitle>
+                            <AlertDescription>
+                                You have{" "}
+                                {stats.pendingProcesses > 0 && (
+                                    <span className="font-medium">{stats.pendingProcesses} pending</span>
+                                )}
+                                {stats.pendingProcesses > 0 && stats.overdueProcesses > 0 && " and "}
+                                {stats.overdueProcesses > 0 && (
+                                    <span className="font-medium">{stats.overdueProcesses} overdue</span>
+                                )}{" "}
+                                task{stats.pendingProcesses + stats.overdueProcesses !== 1 ? "s" : ""}.
+                                <Link
+                                    href="/contributor_dashboard/assigned-processes"
+                                    className="ml-1.5 inline-flex items-center font-medium text-amber-700 dark:text-amber-300 underline underline-offset-2 hover:no-underline"
+                                >
+                                    View assigned processes
+                                    <ArrowRight className="ml-0.5 h-3.5 w-3.5" />
+                                </Link>
+                            </AlertDescription>
+                        </div>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="shrink-0 text-amber-700 hover:bg-amber-200/50 dark:text-amber-300 dark:hover:bg-amber-800/30"
+                            onClick={handleDismissBanner}
+                            aria-label="Dismiss"
+                        >
+                            <X className="h-4 w-4" />
+                        </Button>
+                    </div>
+                </Alert>
+            )}
+
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>

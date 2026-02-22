@@ -665,16 +665,16 @@ export default function AssignProcessPage() {
     }
 
     return (
-        <div className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
+        <div className="p-4 sm:p-6 lg:p-8 space-y-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold">Assigned Processes</h1>
+                    <h1 className="text-xl sm:text-2xl font-bold">Assigned Processes</h1>
                     <p className="text-sm text-muted-foreground">Manage process assignments to contributors</p>
                     <p className="text-xs text-muted-foreground mt-0.5">
                         To let a contributor assign work: <strong>Users → Contributors</strong> → Edit contributor → enable <strong>Can assign work</strong>.
                     </p>
                 </div>
-                <Button onClick={handleAddAssignment} size="sm">
+                <Button onClick={handleAddAssignment} size="sm" className="w-full sm:w-auto">
                     <Plus className="mr-1.5 h-4 w-4" />
                     New Assignment
                 </Button>
@@ -792,8 +792,8 @@ export default function AssignProcessPage() {
                             </div>
                         </div>
                     ) : (
-                        <div className="overflow-x-auto">
-                            <Table>
+                        <div className="overflow-x-auto rounded-md border">
+                            <Table className="min-w-[800px]">
                                 <TableHeader>
                                     <TableRow className="text-xs">
                                         <TableHead className="py-2 px-3 whitespace-nowrap">Contributor</TableHead>

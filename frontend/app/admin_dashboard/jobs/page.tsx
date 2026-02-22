@@ -116,13 +116,13 @@ export default function JobsPage() {
     };
 
     return (
-        <div className="p-8 space-y-6">
-            <div className="flex items-center justify-between">
+        <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold">Jobs</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold">Jobs</h1>
                     <p className="text-muted-foreground">Manage jobs and projects</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                     <Button variant="outline" asChild>
                         <Link href="/admin_dashboard/assignments">
                             <UserPlus className="mr-2 h-4 w-4" />
@@ -149,8 +149,8 @@ export default function JobsPage() {
                     <CardDescription>Search and filter jobs</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex gap-4 mb-6">
-                        <div className="flex-1 relative">
+                    <div className="flex flex-wrap gap-3 sm:gap-4 mb-6">
+                        <div className="flex-1 min-w-[200px] relative">
                             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
                                 placeholder="Search by job name..."
@@ -161,7 +161,7 @@ export default function JobsPage() {
                         </div>
 
                         <Select value={statusFilter} onValueChange={setStatusFilter}>
-                            <SelectTrigger className="w-[180px]">
+                            <SelectTrigger className="w-full sm:w-[180px]">
                                 <SelectValue placeholder="Status" />
                             </SelectTrigger>
                             <SelectContent>
@@ -174,7 +174,7 @@ export default function JobsPage() {
                         </Select>
 
                         <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-                            <SelectTrigger className="w-[180px]">
+                            <SelectTrigger className="w-full sm:w-[180px]">
                                 <SelectValue placeholder="Priority" />
                             </SelectTrigger>
                             <SelectContent>
@@ -200,8 +200,8 @@ export default function JobsPage() {
                             </Button>
                         </div>
                     ) : (
-                        <div className="rounded-md border">
-                            <Table>
+                        <div className="rounded-md border overflow-x-auto">
+                            <Table className="min-w-[800px]">
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Job Number</TableHead>

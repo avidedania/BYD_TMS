@@ -230,8 +230,8 @@ export default function ContributorTimeTrackingPage() {
                             </p>
                         </div>
                     ) : (
-                        <div className="rounded-md border">
-                            <Table>
+                        <div className="rounded-md border overflow-x-auto">
+                            <Table className="min-w-[600px]">
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Process</TableHead>

@@ -127,8 +127,8 @@ export default function ClientTimeReportsPage() {
                                     <p className="text-muted-foreground">No time logged yet</p>
                                 </div>
                             ) : (
-                                <div className="rounded-md border">
-                                    <Table>
+                                <div className="rounded-md border overflow-x-auto">
+                                    <Table className="min-w-[400px]">
                                         <TableHeader>
                                             <TableRow>
                                                 <TableHead>Process</TableHead>

@@ -14,7 +14,7 @@ export default function AdminDashboardLayout({
                 <AdminSidebar />
                 <div className="flex-1 lg:ml-64 flex flex-col">
                     <DashboardHeader />
-                    <main className="flex-1 p-6">
+                    <main className="flex-1 p-4 sm:p-6">
                         {children}
                     </main>
                 </div>

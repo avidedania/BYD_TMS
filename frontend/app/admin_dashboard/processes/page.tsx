@@ -138,13 +138,13 @@ export default function ProcessesPage() {
     };
 
     return (
-        <div className="p-8 space-y-6">
-            <div className="flex items-center justify-between">
+        <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold">Processes</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold">Processes</h1>
                     <p className="text-muted-foreground">Manage workflow processes</p>
                 </div>
-                <Button onClick={handleAddClick}>
+                <Button onClick={handleAddClick} className="w-full sm:w-auto">
                     <Plus className="mr-2 h-4 w-4" /> Add Process
                 </Button>
             </div>
@@ -166,8 +166,8 @@ export default function ProcessesPage() {
                             <Button variant="link" onClick={handleAddClick}>Create your first process</Button>
                         </div>
                     ) : (
-                        <div className="rounded-md border">
-                            <Table>
+                        <div className="rounded-md border overflow-x-auto">
+                            <Table className="min-w-[600px]">
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead className="w-[100px]">Order</TableHead>

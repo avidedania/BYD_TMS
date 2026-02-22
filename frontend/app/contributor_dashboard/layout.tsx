@@ -16,7 +16,7 @@ export default function ContributorDashboardLayout({
                 <div className="flex-1 lg:ml-64 flex flex-col">
                     <ContributorHeader />
                     <ContributorLayoutWrapper>
-                        <main className="flex-1 p-6">
+                        <main className="flex-1 p-4 sm:p-6">
                             {children}
                         </main>
                     </ContributorLayoutWrapper>
