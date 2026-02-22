@@ -91,6 +91,17 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 See `task.md` in the artifacts directory for detailed progress tracking.
 
+## Shared utilities (lib/)
+
+- **`lib/supabase/service.ts`** – `createServiceRoleClient()`  
+  Use in API routes or server code when you need to bypass RLS (e.g. login, admin ops, listing all jobs/clients/employees, activity logging). Prefer `lib/supabase/server.ts` when you need the current user’s session (cookies).
+
+- **`lib/user-type.ts`** – `resolveUserType(userId, supabase)`  
+  Resolves a user ID to `'admin' | 'employee' | 'client' | null` by checking the admins, employees, and clients tables. Use in middleware (session redirect), activity logging, or any place you need “which role is this user?”. Pass the same Supabase client you’re already using (e.g. server or service-role).
+
+- **`lib/job-process-assignments.ts`** – `getContributorColumnName(supabase)`  
+  Returns `'contributor_id'` or `'employee_id'` for the `job_process_assignments` table (supports DBs that still use the old column name). Use in any API that reads/writes that table so it works before and after the migration.
+
 ## Documentation
 
 - **Phase 1 Plan:** See `phase1_implementation_plan.md`
