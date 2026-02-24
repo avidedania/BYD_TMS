@@ -755,7 +755,7 @@ export default function AssignProcessPage() {
                                 <Label htmlFor="job-number-filter" className="text-xs text-muted-foreground">Job #</Label>
                                 <Input
                                     id="job-number-filter"
-                                    placeholder="e.g. JOB-2026-001"
+                                    placeholder="e.g. 001-02-2026"
                                     className="w-[120px] h-8 text-sm font-mono"
                                     value={jobNumberFilter}
                                     onChange={(e) => setJobNumberFilter(e.target.value)}

@@ -61,6 +61,7 @@ export async function POST(request: NextRequest) {
         const insertData: Record<string, any> = {
             job_process_id: validated.job_process_id,
             [contributorCol]: validated.contributor_id,
+            assigned_by: user.id,
         };
         
         // Add optional fields if they have values
@@ -113,6 +114,19 @@ export async function POST(request: NextRequest) {
                 delete insertData.status;
                 delete insertData.progress;
                 console.log('Retrying without status/progress');
+                const result = await supabase
+                    .from('job_process_assignments')
+                    .insert(insertData)
+                    .select()
+                    .single();
+                data = result.data;
+                error = result.error;
+            }
+
+            // If assigned_by column doesn't exist yet (migration not run)
+            if (error && error.message.includes('assigned_by')) {
+                delete insertData.assigned_by;
+                console.log('Retrying without assigned_by');
                 const result = await supabase
                     .from('job_process_assignments')
                     .insert(insertData)
@@ -293,9 +307,19 @@ export async function GET(request: NextRequest) {
     }
 }
 
-// PUT /api/job-process-assignments - Update an assignment
+// PUT /api/job-process-assignments - Update an assignment (admin or contributor with can_assign_jobs)
 export async function PUT(request: NextRequest) {
     try {
+        const authClient = await createClient();
+        const { data: { user }, error: authError } = await authClient.auth.getUser();
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+        }
+        const canAssign = await canUserAssignWork(user.id, authClient);
+        if (!canAssign) {
+            return NextResponse.json({ success: false, error: 'Forbidden. Only admins or contributors with assign permission can update assignments.' }, { status: 403 });
+        }
+
         const supabase = createServiceRoleClient();
         const body = await request.json();
         const { 
@@ -409,9 +433,19 @@ export async function PUT(request: NextRequest) {
     }
 }
 
-// DELETE /api/job-process-assignments - Remove an assignment
+// DELETE /api/job-process-assignments - Remove an assignment (admin or contributor with can_assign_jobs)
 export async function DELETE(request: NextRequest) {
     try {
+        const authClient = await createClient();
+        const { data: { user }, error: authError } = await authClient.auth.getUser();
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+        }
+        const canAssign = await canUserAssignWork(user.id, authClient);
+        if (!canAssign) {
+            return NextResponse.json({ success: false, error: 'Forbidden. Only admins or contributors with assign permission can delete assignments.' }, { status: 403 });
+        }
+
         const supabase = createServiceRoleClient();
         const { searchParams } = new URL(request.url);
         const id = searchParams.get('id');

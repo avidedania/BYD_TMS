@@ -77,7 +77,8 @@ export async function POST(
                 job_process_id: id,
                 contributor_id: validatedData.contributor_id,
                 status: 'pending',
-                progress: 0
+                progress: 0,
+                assigned_by: user.id
             })
             .select(`
                 *,

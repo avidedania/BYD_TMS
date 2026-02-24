@@ -33,7 +33,7 @@ export function ContributorSidebar() {
         if (!canAssignWork) return baseNavigation;
         return [
             ...baseNavigation,
-            { name: "Assigned Processes", href: "/admin_dashboard/assignments", icon: UserCog },
+            { name: "Jobs & Assignments", href: "/contributor_dashboard/jobs-and-assignments", icon: UserCog },
         ];
     }, [canAssignWork]);
 
@@ -83,7 +83,7 @@ export function ContributorSidebar() {
                     {navigation.map((item) => {
                         const isActive = item.href === "/contributor_dashboard"
                             ? pathname === item.href
-                            : pathname === item.href || (item.href !== "/admin_dashboard/assignments" && pathname?.startsWith(item.href + "/")) || (item.href === "/admin_dashboard/assignments" && pathname === "/admin_dashboard/assignments");
+                            : pathname === item.href || (pathname?.startsWith(item.href + "/") ?? false);
                         return (
                             <Link
                                 key={item.name}

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
 import { createServiceRoleClient } from '@/lib/supabase/service';
 import { getContributorColumnName } from '@/lib/job-process-assignments';
+import { canUserAssignWork } from '@/lib/user-type';
 
 // GET /api/job-process-assignments/[id] - Get a single assignment
 export async function GET(
@@ -56,12 +58,22 @@ export async function GET(
     }
 }
 
-// PUT /api/job-process-assignments/[id] - Update an assignment
+// PUT /api/job-process-assignments/[id] - Update an assignment (admin or contributor with can_assign_jobs)
 export async function PUT(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
+        const authClient = await createClient();
+        const { data: { user }, error: authError } = await authClient.auth.getUser();
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+        }
+        const canAssign = await canUserAssignWork(user.id, authClient);
+        if (!canAssign) {
+            return NextResponse.json({ success: false, error: 'Forbidden. Only admins or contributors with assign permission can update assignments.' }, { status: 403 });
+        }
+
         const { id } = await params;
         const supabase = createServiceRoleClient();
         const body = await request.json();
@@ -189,12 +201,22 @@ export async function PUT(
     }
 }
 
-// DELETE /api/job-process-assignments/[id] - Delete an assignment
+// DELETE /api/job-process-assignments/[id] - Delete an assignment (admin or contributor with can_assign_jobs)
 export async function DELETE(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
+        const authClient = await createClient();
+        const { data: { user }, error: authError } = await authClient.auth.getUser();
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+        }
+        const canAssign = await canUserAssignWork(user.id, authClient);
+        if (!canAssign) {
+            return NextResponse.json({ success: false, error: 'Forbidden. Only admins or contributors with assign permission can delete assignments.' }, { status: 403 });
+        }
+
         const { id } = await params;
         const supabase = createServiceRoleClient();
 

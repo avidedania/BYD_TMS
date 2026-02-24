@@ -19,9 +19,14 @@ function loadEnv() {
         process.exit(1);
     }
     const content = readFileSync(envPath, 'utf8');
-    for (const line of content.split('\n')) {
-        const m = line.match(/^([^#=]+)=(.*)$/);
-        if (m) process.env[m[1].trim()] = m[2].trim().replace(/^["']|["']$/g, '');
+    for (const line of content.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        const m = trimmed.match(/^([^#=]+)=(.*)$/);
+        if (m) {
+            const key = m[1].trim();
+            const value = m[2].trim().replace(/^["']|["']$/g, '');
+            if (key) process.env[key] = value;
+        }
     }
 }
 

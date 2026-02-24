@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service'
+import { canUserAssignWork } from '@/lib/user-type'
 
 const createJobSchema = z.object({
     job_name: z.string().min(1, 'Job name is required'),
@@ -284,9 +286,20 @@ async function insertJobProcesses(supabase: any, jobId: string, processIds: stri
     return { data, error }
 }
 
-// POST /api/jobs
+// POST /api/jobs - Admin or contributor with can_assign_jobs
 export async function POST(request: Request) {
     try {
+        const authClient = await createClient()
+        const { data: { user }, error: authError } = await authClient.auth.getUser()
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+        }
+        const isAdmin = await authClient.from('admins').select('id').eq('id', user.id).maybeSingle().then(({ data }) => !!data)
+        const canAssign = isAdmin || await canUserAssignWork(user.id, authClient)
+        if (!canAssign) {
+            return NextResponse.json({ success: false, error: 'Forbidden. Only admins or contributors with assign permission can create jobs.' }, { status: 403 })
+        }
+
         const body = await request.json()
         console.log('=== POST /api/jobs ===')
         console.log('Received body:', JSON.stringify(body, null, 2))
@@ -299,28 +312,33 @@ export async function POST(request: Request) {
         
         console.log('Process IDs to link:', process_ids)
 
-        // Generate job number in dd-mm-yy format (e.g. 14-02-26); same-day jobs get suffix -2, -3, ...
+        // Generate job number in 3-digit sequence + MM-YYYY format (e.g. 001-02-2026)
         const now = new Date()
-        const dd = String(now.getDate()).padStart(2, '0')
         const mm = String(now.getMonth() + 1).padStart(2, '0')
-        const yy = String(now.getFullYear()).slice(-2)
-        const datePrefix = `${dd}-${mm}-${yy}`
+        const yyyy = String(now.getFullYear())
+        const monthYearSuffix = `${mm}-${yyyy}`
 
+        // Find existing jobs for this month-year to determine next sequence number
         const { data: existingJobs, error: countError } = await supabase
             .from('jobs')
             .select('job_number')
-            .like('job_number', `${datePrefix}%`)
+            .like('job_number', `%-${monthYearSuffix}`)
 
-        let jobNumber = datePrefix
+        let sequence = 1
         if (!countError && existingJobs && existingJobs.length > 0) {
-            const suffixes = existingJobs.map(j => {
-                if (j.job_number === datePrefix) return 1
-                const match = j.job_number?.match(new RegExp(`^${datePrefix.replace(/-/g, '\\-')}-(\\d+)$`))
-                return match ? parseInt(match[1], 10) : 0
-            }).filter(n => !isNaN(n))
-            const nextSuffix = suffixes.length > 0 ? Math.max(...suffixes) + 1 : 2
-            jobNumber = `${datePrefix}-${nextSuffix}`
+            const numbers = existingJobs
+                .map(j => {
+                    const match = j.job_number?.match(/^(\d+)-\d{2}-\d{4}$/)
+                    return match ? parseInt(match[1], 10) : 0
+                })
+                .filter(n => !isNaN(n) && n > 0)
+
+            if (numbers.length > 0) {
+                sequence = Math.max(...numbers) + 1
+            }
         }
+
+        const jobNumber = `${String(sequence).padStart(3, '0')}-${monthYearSuffix}`
 
         // Insert job
         const { data: job, error } = await supabase

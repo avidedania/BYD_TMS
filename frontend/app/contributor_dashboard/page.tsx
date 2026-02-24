@@ -13,9 +13,11 @@ import {
     ArrowUpRight,
     ArrowRight,
     Loader2,
-    X
+    X,
+    ListTodo
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
@@ -23,6 +25,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+} from "@/components/ui/dialog";
 
 interface DashboardStats {
     totalJobs: number;
@@ -47,6 +56,7 @@ interface RecentProcess {
 }
 
 export default function ContributorDashboardPage() {
+    const router = useRouter();
     const { toast } = useToast();
     const { user } = useAuth();
     const [loading, setLoading] = useState(true);
@@ -65,10 +75,28 @@ export default function ContributorDashboardPage() {
         if (typeof window === "undefined") return false;
         return sessionStorage.getItem("contributor_pending_overdue_banner_dismissed") === "1";
     });
+    const [reminderPopupOpen, setReminderPopupOpen] = useState(false);
 
     const handleDismissBanner = () => {
         setBannerDismissed(true);
         sessionStorage.setItem("contributor_pending_overdue_banner_dismissed", "1");
+    };
+
+    const handleDismissReminderPopup = (rememberForSession: boolean = false) => {
+        setReminderPopupOpen(false);
+        if (rememberForSession && typeof window !== "undefined") {
+            sessionStorage.setItem("contributor_reminder_later", "1");
+        }
+    };
+
+    const handleViewPending = () => {
+        handleDismissReminderPopup();
+        router.push("/contributor_dashboard/assigned-processes?status=pending");
+    };
+
+    const handleViewOverdue = () => {
+        handleDismissReminderPopup();
+        router.push("/contributor_dashboard/assigned-processes?overdue=true");
     };
 
     useEffect(() => {
@@ -76,6 +104,13 @@ export default function ContributorDashboardPage() {
             fetchDashboardData();
         }
     }, [user?.id]);
+
+    // Show reminder popup when dashboard loads and there are pending/overdue (unless they clicked "I'll check later" this session)
+    useEffect(() => {
+        if (loading || (stats.pendingProcesses === 0 && stats.overdueProcesses === 0)) return;
+        if (typeof window !== "undefined" && sessionStorage.getItem("contributor_reminder_later") === "1") return;
+        setReminderPopupOpen(true);
+    }, [loading, stats.pendingProcesses, stats.overdueProcesses]);
 
     const fetchDashboardData = async () => {
         setLoading(true);
@@ -200,6 +235,43 @@ export default function ContributorDashboardPage() {
 
     return (
         <div className="space-y-6">
+            {/* Reminder popup — Quick check-in */}
+            <Dialog open={reminderPopupOpen} onOpenChange={(open) => !open && handleDismissReminderPopup(false)}>
+                <DialogContent className="sm:max-w-sm border-2 border-red-500 dark:border-red-600 shadow-xl">
+                    <DialogHeader>
+                        <DialogTitle className="text-base font-semibold">
+                            Quick check-in
+                        </DialogTitle>
+                        <DialogDescription className="text-sm">
+                            A gentle reminder about your work
+                        </DialogDescription>
+                    </DialogHeader>
+                    <p className="text-sm text-muted-foreground">
+                        You have {stats.pendingProcesses > 0 && <>{stats.pendingProcesses} pending</>}
+                        {stats.pendingProcesses > 0 && stats.overdueProcesses > 0 && " and "}
+                        {stats.overdueProcesses > 0 && <>{stats.overdueProcesses} overdue</>}{" "}
+                        task{(stats.pendingProcesses + stats.overdueProcesses) !== 1 ? "s" : ""}. No rush — whenever you're ready.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {stats.pendingProcesses > 0 && (
+                            <Button size="sm" onClick={handleViewPending} className="gap-1.5">
+                                <ListTodo className="h-3.5 w-3.5" />
+                                View pending ({stats.pendingProcesses})
+                            </Button>
+                        )}
+                        {stats.overdueProcesses > 0 && (
+                            <Button size="sm" variant="outline" onClick={handleViewOverdue} className="gap-1.5">
+                                <Clock className="h-3.5 w-3.5" />
+                                View overdue ({stats.overdueProcesses})
+                            </Button>
+                        )}
+                        <Button size="sm" variant="ghost" onClick={() => handleDismissReminderPopup(true)} className="text-muted-foreground">
+                            I'll check later
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
             {/* Pending / Overdue notification banner */}
             {showPendingOverdueBanner && (
                 <Alert variant="default" className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-500/30">
@@ -219,13 +291,23 @@ export default function ContributorDashboardPage() {
                                     <span className="font-medium">{stats.overdueProcesses} overdue</span>
                                 )}{" "}
                                 task{stats.pendingProcesses + stats.overdueProcesses !== 1 ? "s" : ""}.
-                                <Link
-                                    href="/contributor_dashboard/assigned-processes"
-                                    className="ml-1.5 inline-flex items-center font-medium text-amber-700 dark:text-amber-300 underline underline-offset-2 hover:no-underline"
-                                >
-                                    View assigned processes
-                                    <ArrowRight className="ml-0.5 h-3.5 w-3.5" />
-                                </Link>
+                                {stats.overdueProcesses > 0 ? (
+                                    <Link
+                                        href="/contributor_dashboard/assigned-processes?overdue=true"
+                                        className="ml-1.5 inline-flex items-center font-medium text-amber-700 dark:text-amber-300 underline underline-offset-2 hover:no-underline"
+                                    >
+                                        View overdue processes
+                                        <ArrowRight className="ml-0.5 h-3.5 w-3.5" />
+                                    </Link>
+                                ) : (
+                                    <Link
+                                        href="/contributor_dashboard/assigned-processes?status=pending"
+                                        className="ml-1.5 inline-flex items-center font-medium text-amber-700 dark:text-amber-300 underline underline-offset-2 hover:no-underline"
+                                    >
+                                        View pending processes
+                                        <ArrowRight className="ml-0.5 h-3.5 w-3.5" />
+                                    </Link>
+                                )}
                             </AlertDescription>
                         </div>
                         <Button

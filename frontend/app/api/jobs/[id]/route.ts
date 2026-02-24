@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service'
+import { canUserAssignWork } from '@/lib/user-type'
 
 const updateJobSchema = z.object({
     job_name: z.string().min(1).optional(),
@@ -148,12 +150,23 @@ export async function GET(
     }
 }
 
-// PUT /api/jobs/[id]
+// PUT /api/jobs/[id] - Admin or contributor with can_assign_jobs
 export async function PUT(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
+        const authClient = await createClient()
+        const { data: { user }, error: authError } = await authClient.auth.getUser()
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+        }
+        const isAdmin = await authClient.from('admins').select('id').eq('id', user.id).maybeSingle().then(({ data }) => !!data)
+        const canAssign = isAdmin || await canUserAssignWork(user.id, authClient)
+        if (!canAssign) {
+            return NextResponse.json({ success: false, error: 'Forbidden. Only admins or contributors with assign permission can update jobs.' }, { status: 403 })
+        }
+
         const body = await request.json()
         const { id } = await params
         const validatedData = updateJobSchema.parse(body)
@@ -284,12 +297,23 @@ export async function PUT(
     }
 }
 
-// DELETE /api/jobs/[id]
+// DELETE /api/jobs/[id] - Admin or contributor with can_assign_jobs
 export async function DELETE(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
+        const authClient = await createClient()
+        const { data: { user }, error: authError } = await authClient.auth.getUser()
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+        }
+        const isAdmin = await authClient.from('admins').select('id').eq('id', user.id).maybeSingle().then(({ data }) => !!data)
+        const canAssign = isAdmin || await canUserAssignWork(user.id, authClient)
+        if (!canAssign) {
+            return NextResponse.json({ success: false, error: 'Forbidden. Only admins or contributors with assign permission can delete jobs.' }, { status: 403 })
+        }
+
         const { id } = await params
 
         const supabase = createServiceRoleClient()

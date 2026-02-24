@@ -87,7 +87,7 @@ export async function GET(request: Request) {
                     }
                 }
 
-                // Get contributor details for each assignment
+                // Get contributor details and assigner (who assigned this) for each assignment
                 const enrichedAssignments = await Promise.all(
                     (assignments || []).map(async (assignment) => {
                         // Get contributor ID from whichever column exists
@@ -98,6 +98,32 @@ export async function GET(request: Request) {
                             .select('id, full_name, email')
                             .eq('id', contribId)
                             .single()
+
+                        // Resolve assigned_by to name and role (admin or contributor)
+                        let assigned_by_name: string | null = null
+                        let assigned_by_role: 'admin' | 'contributor' | null = null
+                        const assignedById = assignment.assigned_by
+                        if (assignedById) {
+                            const { data: admin } = await supabase
+                                .from('admins')
+                                .select('id, full_name')
+                                .eq('id', assignedById)
+                                .single()
+                            if (admin?.full_name) {
+                                assigned_by_name = admin.full_name
+                                assigned_by_role = 'admin'
+                            } else {
+                                const { data: employee } = await supabase
+                                    .from('employees')
+                                    .select('id, full_name')
+                                    .eq('id', assignedById)
+                                    .single()
+                                if (employee?.full_name) {
+                                    assigned_by_name = employee.full_name
+                                    assigned_by_role = 'contributor'
+                                }
+                            }
+                        }
                         
                         return { 
                             ...assignment, 
@@ -105,7 +131,9 @@ export async function GET(request: Request) {
                             status: assignment.status || 'pending',
                             progress: assignment.progress ?? 0,
                             priority: assignment.priority || 'medium',
-                            contributor 
+                            contributor,
+                            assigned_by_name: assigned_by_name ?? undefined,
+                            assigned_by_role: assigned_by_role ?? undefined
                         }
                     })
                 )

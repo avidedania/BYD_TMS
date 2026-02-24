@@ -41,7 +41,8 @@ import {
     History,
     CheckCheck,
     Layers,
-    Pause
+    Pause,
+    UserRound
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -60,6 +61,8 @@ interface Assignment {
     description?: string;
     start_date?: string;
     end_date?: string;
+    assigned_by_name?: string;
+    assigned_by_role?: 'admin' | 'contributor';
 }
 
 interface ProcessItem {
@@ -946,17 +949,35 @@ export default function AssignedProcessesPage() {
                                         </div>
                                         <p className={cn(
                                             "font-semibold",
-                                            selectedProcess.due_date && new Date(selectedProcess.due_date) < new Date() 
+                                            (selectedAssignment?.end_date ?? selectedProcess.due_date) && new Date(selectedAssignment?.end_date ?? selectedProcess.due_date!) < new Date()
                                                 ? "text-red-600" : ""
                                         )}>
-                                            {selectedProcess.due_date 
-                                                ? new Date(selectedProcess.due_date).toLocaleDateString('en-US', { 
-                                                    weekday: 'short', month: 'short', day: 'numeric' 
+                                            {(selectedAssignment?.end_date ?? selectedProcess.due_date)
+                                                ? new Date(selectedAssignment?.end_date ?? selectedProcess.due_date!).toLocaleDateString('en-US', {
+                                                    weekday: 'short', month: 'short', day: 'numeric'
                                                 })
                                                 : 'Not set'}
                                         </p>
                                     </div>
                                 </div>
+
+                                {/* Assigned by - who assigned this process */}
+                                {(selectedAssignment?.assigned_by_name != null && selectedAssignment.assigned_by_name !== '') && (
+                                    <div className="p-4 rounded-lg border">
+                                        <div className="flex items-center gap-2 mb-2 text-muted-foreground">
+                                            <UserRound className="h-4 w-4" />
+                                            <span className="text-sm font-medium">Assigned by</span>
+                                        </div>
+                                        <p className="font-semibold">
+                                            {selectedAssignment.assigned_by_name}
+                                            {selectedAssignment.assigned_by_role && (
+                                                <span className="text-muted-foreground font-normal text-sm ml-1">
+                                                    ({selectedAssignment.assigned_by_role === 'admin' ? 'Admin' : 'Contributor'})
+                                                </span>
+                                            )}
+                                        </p>
+                                    </div>
+                                )}
 
                                 {/* Description - Always Visible */}
                                 {(selectedProcess.description || selectedAssignment?.description) && (
