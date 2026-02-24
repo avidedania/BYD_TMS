@@ -1,0 +1,5 @@
+# Build and deploy the Next.js app from frontend/ so cwd and paths are correct (fixes Turbopack root)
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = ".next"
