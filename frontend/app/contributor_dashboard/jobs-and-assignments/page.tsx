@@ -705,7 +705,9 @@ export default function JobsAndAssignmentsPage() {
                             setIsDeleteJobOpen(false);
                             setSelectedJob(null);
                         }}
-                        onConfirm={async () => selectedJob && (await handleDeleteJob(selectedJob.id))}
+                        onConfirm={async () => {
+                            if (selectedJob) await handleDeleteJob(selectedJob.id);
+                        }}
                         title="Delete Job?"
                         message="Are you sure you want to delete this job? All associated processes and assignments will be affected."
                         itemName={selectedJob?.job_name}
