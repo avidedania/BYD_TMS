@@ -6,21 +6,19 @@ import { Loader2 } from "lucide-react";
 import {
     Dialog,
     DialogContent,
-    DialogDescription,
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Building2, User, Calendar, Clock, FileText, Briefcase, CheckCircle, XCircle, MessageSquare, Circle, CheckCircle2 } from "lucide-react";
+import { User, Calendar, FileText, Briefcase, CheckCircle, XCircle, MessageSquare, Circle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
 import { CommentSection } from "@/components/comments/CommentSection";
-import { FileUpload } from "@/components/attachments/FileUpload";
-import { AttachmentList } from "@/components/attachments/AttachmentList";
 import { TaskDetailsDialog } from "@/components/tasks/TaskDetailsDialog";
+import { Progress } from "@/components/ui/progress";
+import { cn } from "@/lib/utils";
 
 interface ClientJobDetailsDialogProps {
     open: boolean;
@@ -35,6 +33,19 @@ const statusColors: Record<string, string> = {
     cancelled: "destructive",
 };
 
+const slash = "/";
+const CLS = {
+    headerBg: "bg-muted" + slash + "20",
+    progressCard: "bg-muted" + slash + "40",
+    doneIcon: "bg-green-100 dark:bg-green-900" + slash + "30 text-green-600 dark:text-green-400",
+    reviewIcon: "bg-blue-100 dark:bg-blue-900" + slash + "30 text-blue-600 dark:text-blue-400",
+    approveBtn: "text-green-600 hover:bg-green-50 dark:hover:bg-green-900" + slash + "20 border-green-200",
+    rejectBtn: "text-red-600 hover:bg-red-50 dark:hover:bg-red-900" + slash + "20 border-red-200",
+    rejectBox: "bg-red-50 dark:bg-red-900" + slash + "20 border border-red-200 dark:border-red-800",
+    taskRow: "bg-muted" + slash + "50 hover:bg-muted" + slash + "70",
+    fillBlue: "fill-blue-200 dark:fill-blue-900" + slash + "50",
+};
+
 export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsDialogProps) {
     const [fullJob, setFullJob] = useState<any>(null);
     const [loading, setLoading] = useState(false);
@@ -44,6 +55,38 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
     const [refreshAttachments, setRefreshAttachments] = useState(0);
     const [selectedTask, setSelectedTask] = useState<any>(null);
 
+    const fetchJobDetails = async (silent = false) => {
+        if (!job?.id) return;
+        if (!silent) setLoading(true);
+        try {
+            // Fetch job metadata and tasks from jobs API; processes from job-processes API
+            // so process list and status match My Jobs exactly (same API as client_dashboard/jobs)
+            const [jobRes, processesRes] = await Promise.all([
+                fetch(`/api/jobs/${job.id}`),
+                fetch(`/api/job-processes?job_id=${job.id}`),
+            ]);
+            const jobData = await jobRes.json();
+            const processesData = await processesRes.json();
+
+            if (jobData.success && processesData.success) {
+                const jobPayload = jobData.data || {};
+                const processesList = processesData.data || [];
+                // Use job-processes API for the list so status (completed, in progress, etc.) and
+                // comments/revisions match what My Jobs shows
+                setFullJob({
+                    ...jobPayload,
+                    job_processes: processesList,
+                });
+            } else if (jobData.success) {
+                setFullJob(jobData.data);
+            }
+        } catch (error) {
+            console.error("Error fetching job details:", error);
+        } finally {
+            if (!silent) setLoading(false);
+        }
+    };
+
     useEffect(() => {
         if (open && job) {
             setFullJob(job);
@@ -51,21 +94,13 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
         }
     }, [open, job]);
 
-    const fetchJobDetails = async () => {
-        if (!job?.id) return;
-        setLoading(true);
-        try {
-            const res = await fetch(`/api/jobs/${job.id}`);
-            const data = await res.json();
-            if (data.success) {
-                setFullJob(data.data);
-            }
-        } catch (error) {
-            console.error("Error fetching job details:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
+    // Live refresh: poll for updated data while dialog is open (no manual refresh needed)
+    const POLL_INTERVAL_MS = 5000;
+    useEffect(() => {
+        if (!open || !job?.id) return;
+        const intervalId = setInterval(() => fetchJobDetails(true), POLL_INTERVAL_MS);
+        return () => clearInterval(intervalId);
+    }, [open, job?.id]);
 
     const handleProcessAction = async (processId: string, action: 'approve' | 'reject', comment?: string) => {
         try {
@@ -113,298 +148,262 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
         });
     };
 
+    /** Format status for display (no regex in JSX to avoid parser issues) */
+    const formatStatus = (s: string) => (s || "").split("_").join(" ");
+
+    const toPercent = (a: number, b: number) => (b > 0 ? (a * 100) / b : 0);
+
+    const jobProcesses = displayJob.job_processes || [];
+    const completedStages = jobProcesses.filter(
+        (jp: any) => jp.status === "completed" || jp.status === "approved"
+    ).length;
+    const totalStages = jobProcesses.length;
+    const overallProgressPercent = toPercent(completedStages, totalStages);
+
     return (
         <Dialog open={open} onOpenChange={onClose}>
-            <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader className="pb-4 border-b">
-                    <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                            <DialogTitle className="text-3xl font-bold mb-2">{displayJob.job_name}</DialogTitle>
-                            <DialogDescription className="text-base">
-                                Complete project details and progress tracking
-                            </DialogDescription>
+            <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
+                <DialogHeader className={cn("px-6 pt-6 pb-4 shrink-0 border-b", CLS.headerBg)}>
+                    <div className="flex items-center justify-between gap-4 pr-8">
+                        <div className="min-w-0">
+                            <DialogTitle className="text-xl font-bold truncate">{displayJob.job_name}</DialogTitle>
+                            <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                                {displayJob.job_number && (
+                                    <span className="text-xs font-mono text-muted-foreground bg-muted px-2 py-0.5 rounded">
+                                        {displayJob.job_number}
+                                    </span>
+                                )}
+                            </div>
                         </div>
-                        <Badge 
-                            variant={statusColors[displayJob.status || 'active'] as any}
-                            className="text-sm px-3 py-1.5"
+                        <Badge
+                            variant={statusColors[displayJob.status || "active"] as any}
+                            className={cn(
+                                "shrink-0 text-xs font-medium capitalize",
+                                (displayJob.status || "active") === "active" && "bg-primary text-primary-foreground"
+                            )}
                         >
-                            {(displayJob.status || 'active').replace("_", " ").toUpperCase()}
+                            {formatStatus(displayJob.status || "active")}
                         </Badge>
                     </div>
-                    {displayJob.job_number && (
-                        <p className="text-sm font-mono text-muted-foreground mt-2">
-                            Project Number: {displayJob.job_number}
-                        </p>
-                    )}
                 </DialogHeader>
 
                 {loading ? (
-                    <div className="flex items-center justify-center py-16">
+                    <div className="flex items-center justify-center py-16 shrink-0">
                         <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
                     </div>
                 ) : (
-                    <div className="space-y-6 mt-6">
-                        {/* Project Information - Large Card */}
-                        <Card className="border-2">
-                            <CardHeader className="pb-4">
-                                <CardTitle className="text-xl flex items-center gap-2">
-                                    <FileText className="h-6 w-6 text-primary" />
-                                    Project Information
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-6">
-                                {/* Description */}
-                                {displayJob.description && (
-                                    <div className="space-y-2">
-                                        <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Description</p>
-                                        <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">
-                                            {displayJob.description}
-                                        </p>
+                    <div className="flex-1 min-h-0 overflow-y-auto">
+                        <div className="px-6 py-5 space-y-6">
+                            {totalStages > 0 && (
+                                <div className={cn("rounded-xl p-4 border", CLS.progressCard)}>
+                                    <div className="flex items-center justify-between mb-2">
+                                        <span className="text-sm font-medium text-foreground">
+                                            Overall progress
+                                        </span>
+                                        <span className="text-sm text-muted-foreground">
+                                            {completedStages} of {totalStages} stages complete
+                                        </span>
                                     </div>
-                                )}
+                                    <Progress value={overallProgressPercent} className="h-2" />
+                                </div>
+                            )}
 
-                                {/* Dates */}
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t">
-                                    <div className="space-y-2">
-                                        <div className="flex items-center gap-2 mb-3">
-                                            <Calendar className="h-5 w-5 text-muted-foreground" />
-                                            <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Start Date</p>
-                                        </div>
-                                        <p className="text-lg font-medium text-foreground">{formatDate(displayJob.start_date)}</p>
+                            <div className="rounded-xl border bg-card p-4 space-y-4">
+                                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                                    <FileText className="h-4 w-4 text-primary" />
+                                    Project details
+                                </div>
+                                {displayJob.description && (
+                                    <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">
+                                        {displayJob.description}
+                                    </p>
+                                )}
+                                <div className="flex flex-wrap gap-6 pt-2 border-t">
+                                    <div className="flex items-center gap-2">
+                                        <Calendar className="h-4 w-4 text-muted-foreground" />
+                                        <span className="text-sm text-muted-foreground">Start</span>
+                                        <span className="text-sm font-medium">{formatDate(displayJob.start_date)}</span>
                                     </div>
-                                    <div className="space-y-2">
-                                        <div className="flex items-center gap-2 mb-3">
-                                            <Calendar className="h-5 w-5 text-muted-foreground" />
-                                            <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">End Date</p>
-                                        </div>
-                                        <p className="text-lg font-medium text-foreground">{formatDate(displayJob.end_date)}</p>
+                                    <div className="flex items-center gap-2">
+                                        <Calendar className="h-4 w-4 text-muted-foreground" />
+                                        <span className="text-sm text-muted-foreground">End</span>
+                                        <span className="text-sm font-medium">{formatDate(displayJob.end_date)}</span>
                                     </div>
                                 </div>
-                            </CardContent>
-                        </Card>
+                            </div>
 
-                        {/* Job Progress - Large Card */}
-                        {displayJob.job_processes && displayJob.job_processes.length > 0 && (
-                            <Card className="border-2">
-                                <CardHeader className="pb-4">
-                                    <CardTitle className="text-xl flex items-center gap-2">
-                                        <Briefcase className="h-6 w-6 text-primary" />
-                                        Project Progress
-                                    </CardTitle>
-                                    <p className="text-sm text-muted-foreground mt-1">
-                                        Track progress through each stage of your project
-                                    </p>
-                                </CardHeader>
-                                <CardContent>
-                                    <div className="space-y-4">
-                                        {displayJob.job_processes
-                                            .sort((a: any, b: any) => {
-                                                const seqA = a.process_lookup?.sequence_number ?? a.process?.sequence_number ?? 0;
-                                                const seqB = b.process_lookup?.sequence_number ?? b.process?.sequence_number ?? 0;
-                                                return seqA - seqB;
-                                            })
-                                            .map((jp: any, index: number, arr: any[]) => {
-                                                const processTasks = displayJob.tasks?.filter((t: any) => t.process_id === jp.id) || [];
-                                                const completedTasks = processTasks.filter((t: any) => t.status === 'completed').length;
-                                                const totalTasks = processTasks.length;
-                                                const progressPercent = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
-                                                
-                                                return (
-                                                    <Card key={jp.id} className="border-2 overflow-hidden">
-                                                        <CardHeader className="pb-3 bg-muted/30 border-b">
-                                                            <div className="flex items-start justify-between gap-4">
-                                                                <div className="flex-1">
-                                                                    <div className="flex items-center gap-3 mb-2">
-                                                                        <div className={`h-8 w-8 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                                                                            jp.status === 'completed' || jp.status === 'approved' 
-                                                                                ? 'border-green-500 bg-green-50 dark:bg-green-900/20' 
-                                                                                : jp.status === 'submitted_to_client'
-                                                                                ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                                                                                : 'border-primary/50 bg-primary/5'
-                                                                        }`}>
-                                                                            {jp.status === 'completed' || jp.status === 'approved' ? (
-                                                                                <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400" />
-                                                                            ) : (
-                                                                                <Circle className="h-4 w-4 text-primary" />
-                                                                            )}
-                                                                        </div>
-                                                                        <div className="flex-1">
-                                                                            <CardTitle className="text-lg">{jp.process_lookup?.name || jp.process?.name || 'Process'}</CardTitle>
-                                                                            {(jp.process_lookup?.description || jp.process?.description) && (
-                                                                                <p className="text-xs text-muted-foreground mt-1">
-                                                                                    {jp.process_lookup?.description || jp.process?.description}
-                                                                                </p>
-                                                                            )}
-                                                                        </div>
-                                                                    </div>
-                                                                    {totalTasks > 0 && (
-                                                                        <div className="mt-3">
-                                                                            <div className="flex items-center justify-between text-sm mb-1">
-                                                                                <span className="font-medium text-foreground">
-                                                                                    {completedTasks} of {totalTasks} tasks completed
-                                                                                </span>
-                                                                                <span className="text-muted-foreground">{Math.round(progressPercent)}%</span>
-                                                                            </div>
-                                                                            <div className="w-full bg-muted rounded-full h-2">
-                                                                                <div 
-                                                                                    className="bg-primary h-2 rounded-full transition-all"
-                                                                                    style={{ width: `${progressPercent}%` }}
-                                                                                />
-                                                                            </div>
-                                                                        </div>
+                            {jobProcesses.length > 0 && (
+                                <div className="space-y-3">
+                                    <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                                        <Briefcase className="h-4 w-4 text-primary" />
+                                        Progress by stage
+                                    </div>
+                                    {jobProcesses
+                                        .sort((a: any, b: any) => {
+                                            const seqA = a.process_lookup?.sequence_number ?? a.process?.sequence_number ?? 0;
+                                            const seqB = b.process_lookup?.sequence_number ?? b.process?.sequence_number ?? 0;
+                                            return seqA - seqB;
+                                        })
+                                        .map((jp: any) => {
+                                            const processTasks = displayJob.tasks?.filter((t: any) => t.process_id === jp.id) || [];
+                                            const completedTasks = processTasks.filter((t: any) => t.status === "completed").length;
+                                            const totalTasks = processTasks.length;
+                                            const progressPercent = toPercent(completedTasks, totalTasks);
+                                            const isDone = jp.status === "completed" || jp.status === "approved";
+                                            const needsReview = jp.status === "submitted_to_client";
+
+                                            return (
+                                                <div key={jp.id} className="rounded-xl border bg-card overflow-hidden">
+                                                    <div className="p-4">
+                                                        <div className="flex items-start justify-between gap-3">
+                                                            <div className="flex items-start gap-3 min-w-0 flex-1">
+                                                                <div
+                                                                    className={cn(
+                                                                        "h-9 w-9 rounded-full flex items-center justify-center flex-shrink-0",
+                                                                        isDone && CLS.doneIcon,
+                                                                        needsReview && CLS.reviewIcon,
+                                                                        !isDone && !needsReview && "bg-muted text-muted-foreground"
+                                                                    )}
+                                                                >
+                                                                    {isDone ? (
+                                                                        <CheckCircle2 className="h-5 w-5" />
+                                                                    ) : (
+                                                                        <Circle className="h-4 w-4" />
                                                                     )}
                                                                 </div>
-                                                                <div className="flex items-center gap-2 flex-shrink-0">
-                                                                    <Badge 
-                                                                        variant={jp.status === 'completed' || jp.status === 'approved' ? 'default' : 'outline'} 
-                                                                        className="text-xs font-medium capitalize"
-                                                                    >
-                                                                        {jp.status.replace(/_/g, ' ')}
-                                                                    </Badge>
-                                                                    <Button 
-                                                                        variant="ghost" 
-                                                                        size="icon" 
-                                                                        className="h-8 w-8" 
-                                                                        onClick={() => setActiveCommentProcessId(jp.id)}
-                                                                    >
-                                                                        <MessageSquare className="h-4 w-4" />
-                                                                    </Button>
-                                                                    {/* Client Approval Actions */}
-                                                                    {(jp.status === 'submitted_to_client') && (
-                                                                        <div className="flex gap-2 ml-2">
-                                                                            <Button 
-                                                                                size="sm" 
-                                                                                variant="outline" 
-                                                                                className="h-8 px-3 text-green-600 hover:text-green-700 hover:bg-green-50 border-green-200" 
-                                                                                onClick={() => handleProcessAction(jp.id, 'approve')}
-                                                                            >
-                                                                                <CheckCircle className="h-4 w-4 mr-1.5" /> Approve
-                                                                            </Button>
-                                                                            <Button 
-                                                                                size="sm" 
-                                                                                variant="outline" 
-                                                                                className="h-8 px-3 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200" 
-                                                                                onClick={() => setRejectingProcessId(jp.id)}
-                                                                            >
-                                                                                <XCircle className="h-4 w-4 mr-1.5" /> Reject
-                                                                            </Button>
+                                                                <div className="min-w-0 flex-1">
+                                                                    <p className="font-medium text-foreground">
+                                                                        {jp.process_lookup?.name || jp.process?.name || "Stage"}
+                                                                    </p>
+                                                                    {(jp.process_lookup?.description || jp.process?.description) && (
+                                                                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                                                                            {jp.process_lookup?.description || jp.process?.description}
+                                                                        </p>
+                                                                    )}
+                                                                    {totalTasks > 0 && (
+                                                                        <div className="mt-2">
+                                                                            <Progress value={progressPercent} className="h-1.5" />
+                                                                            <p className="text-xs text-muted-foreground mt-1">
+                                                                                {completedTasks} of {totalTasks} tasks
+                                                                            </p>
                                                                         </div>
                                                                     )}
                                                                 </div>
                                                             </div>
-                                                        </CardHeader>
-                                                        
-                                                        {/* Rejection Form */}
+                                                            <div className="flex items-center gap-2 flex-shrink-0">
+                                                                <Badge
+                                                                    variant={isDone ? "default" : "outline"}
+                                                                    className={cn(
+                                                                        "text-xs capitalize",
+                                                                        isDone && "bg-green-600 hover:bg-green-700"
+                                                                    )}
+                                                                >
+                                                                    {formatStatus(jp.status)}
+                                                                </Badge>
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    className="h-8 w-8"
+                                                                    onClick={() => setActiveCommentProcessId(jp.id)}
+                                                                >
+                                                                    <MessageSquare className="h-4 w-4" />
+                                                                </Button>
+                                                                {needsReview && (
+                                                                    <div className="flex gap-1.5">
+                                                                        <Button
+                                                                            size="sm"
+                                                                            variant="outline"
+                                                                            className={cn("h-8 px-2.5 border-green-200", CLS.approveBtn)}
+                                                                            onClick={() => handleProcessAction(jp.id, "approve")}
+                                                                        >
+                                                                            <CheckCircle className="h-3.5 w-3.5 mr-1" /> Approve
+                                                                        </Button>
+                                                                        <Button
+                                                                            size="sm"
+                                                                            variant="outline"
+                                                                            className={cn("h-8 px-2.5 border-red-200", CLS.rejectBtn)}
+                                                                            onClick={() => setRejectingProcessId(jp.id)}
+                                                                        >
+                                                                            <XCircle className="h-3.5 w-3.5 mr-1" /> Reject
+                                                                        </Button>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </div>
+
                                                         {rejectingProcessId === jp.id && (
-                                                            <div className="p-4 bg-red-50 dark:bg-red-900/20 border-b space-y-3">
-                                                                <p className="text-sm font-medium text-red-700 dark:text-red-400">Reason for Rejection</p>
+                                                            <div className={cn("mt-4 p-3 rounded-lg space-y-2", CLS.rejectBox)}>
+                                                                <p className="text-xs font-medium text-red-700 dark:text-red-400">Reason for rejection (optional)</p>
                                                                 <Textarea
-                                                                    placeholder="Please provide feedback on what needs to be changed..."
+                                                                    placeholder="What needs to be changed?"
                                                                     value={rejectionComment}
                                                                     onChange={(e) => setRejectionComment(e.target.value)}
-                                                                    className="min-h-[80px] bg-white dark:bg-background"
+                                                                    className="min-h-[72px] text-sm"
                                                                 />
                                                                 <div className="flex gap-2 justify-end">
-                                                                    <Button variant="ghost" size="sm" onClick={() => {
-                                                                        setRejectingProcessId(null);
-                                                                        setRejectionComment("");
-                                                                    }}>
+                                                                    <Button variant="ghost" size="sm" onClick={() => { setRejectingProcessId(null); setRejectionComment(""); }}>
                                                                         Cancel
                                                                     </Button>
-                                                                    <Button size="sm" variant="destructive" onClick={() => handleProcessAction(jp.id, 'reject', rejectionComment)}>
-                                                                        Confirm Rejection
+                                                                    <Button size="sm" variant="destructive" onClick={() => handleProcessAction(jp.id, "reject", rejectionComment)}>
+                                                                        Confirm rejection
                                                                     </Button>
                                                                 </div>
                                                             </div>
                                                         )}
-                                                        
-                                                        {/* Tasks List */}
-                                                        <CardContent className="p-4">
-                                                            {processTasks.length > 0 ? (
-                                                                <div className="space-y-2">
-                                                                    {processTasks.map((task: any) => (
-                                                                        <div 
-                                                                            key={task.id}
-                                                                            className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors cursor-pointer group"
-                                                                            onClick={() => setSelectedTask(task)}
-                                                                        >
-                                                                            <div className="flex items-center gap-3 flex-1 min-w-0">
-                                                                                {task.status === 'completed' ? (
-                                                                                    <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0" />
-                                                                                ) : task.status === 'in_progress' ? (
-                                                                                    <Circle className="h-5 w-5 text-blue-600 fill-current flex-shrink-0" />
-                                                                                ) : (
-                                                                                    <Circle className="h-5 w-5 text-muted-foreground flex-shrink-0" />
-                                                                                )}
-                                                                                <div className="flex-1 min-w-0">
-                                                                                    <p className={`text-sm font-medium ${task.status === 'completed' ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
-                                                                                        {task.task_name}
-                                                                                    </p>
-                                                                                    {task.task_assignments?.[0]?.employee && (
-                                                                                        <div className="flex items-center gap-1 mt-1">
-                                                                                            <User className="h-3 w-3 text-muted-foreground" />
-                                                                                            <span className="text-xs text-muted-foreground">
-                                                                                                {task.task_assignments[0].employee.full_name}
-                                                                                            </span>
-                                                                                        </div>
-                                                                                    )}
-                                                                                </div>
-                                                                            </div>
-                                                                            <div className="flex items-center gap-2 flex-shrink-0">
-                                                                                {task.due_date && (
-                                                                                    <Badge variant="outline" className="text-xs">
-                                                                                        <Calendar className="h-3 w-3 mr-1" />
-                                                                                        {new Date(task.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                                                                                    </Badge>
-                                                                                )}
-                                                                                <Badge variant="outline" className="text-xs capitalize">
-                                                                                    {task.status.replace("_", " ")}
-                                                                                </Badge>
-                                                                            </div>
-                                                                        </div>
-                                                                    ))}
-                                                                </div>
-                                                            ) : (
-                                                                <div className="text-center py-8">
-                                                                    <Circle className="h-8 w-8 mx-auto mb-2 text-muted-foreground opacity-50" />
-                                                                    <p className="text-sm text-muted-foreground">No tasks in this stage yet</p>
-                                                                </div>
-                                                            )}
-                                                        </CardContent>
-                                                    </Card>
-                                                );
-                                            })}
-                                    </div>
-                                </CardContent>
-                            </Card>
-                        )}
 
-                        {/* Project Metadata - Smaller Card */}
-                        <Card className="bg-muted/50">
-                            <CardContent className="pt-6">
-                                <div className="grid grid-cols-2 gap-6">
-                                    <div>
-                                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Created</p>
-                                        <p className="text-sm font-medium text-foreground">
-                                            {formatDateTime(displayJob.created_at)}
-                                        </p>
+                                                        {processTasks.length > 0 && (
+                                                            <div className="mt-4 pt-4 border-t space-y-2">
+                                                                {processTasks.map((task: any) => (
+                                                                    <div
+                                                                        key={task.id}
+                                                                        className={cn("flex items-center justify-between gap-2 p-2.5 rounded-lg cursor-pointer transition-colors", CLS.taskRow)}
+                                                                        onClick={() => setSelectedTask(task)}
+                                                                    >
+                                                                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                                                                            {task.status === "completed" ? (
+                                                                                <CheckCircle2 className="h-4 w-4 text-green-600 flex-shrink-0" />
+                                                                            ) : task.status === "in_progress" ? (
+                                                                                <Circle className={cn("h-4 w-4 text-blue-500 flex-shrink-0", CLS.fillBlue)} />
+                                                                            ) : (
+                                                                                <Circle className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                                                                            )}
+                                                                            <span className={cn("text-sm truncate", task.status === "completed" && "text-muted-foreground line-through")}>
+                                                                                {task.task_name}
+                                                                            </span>
+                                                                            {task.task_assignments?.[0]?.employee && (
+                                                                                <span className="text-xs text-muted-foreground truncate hidden sm:inline">
+                                                                                    · {task.task_assignments[0].employee.full_name}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                        <Badge variant="outline" className="text-xs capitalize flex-shrink-0">
+                                                                            {formatStatus(task.status)}
+                                                                        </Badge>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                        {processTasks.length === 0 && (
+                                                            <p className="text-xs text-muted-foreground mt-3 pt-3 border-t">No tasks in this stage yet</p>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
                                     </div>
-                                    {displayJob.updated_at && (
-                                        <div>
-                                            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Last Updated</p>
-                                            <p className="text-sm font-medium text-foreground">
-                                                {formatDateTime(displayJob.updated_at)}
-                                            </p>
-                                        </div>
-                                    )}
-                                </div>
-                            </CardContent>
-                        </Card>
+                            )}
+
+                            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground pt-2 border-t">
+                                <span>Created {formatDateTime(displayJob.created_at)}</span>
+                                {displayJob.updated_at && (
+                                    <span>Updated {formatDateTime(displayJob.updated_at)}</span>
+                                )}
+                            </div>
+                        </div>
                     </div>
                 )}
             </DialogContent>
 
-            {/* Nested Dialog for Comments (Process Level) */}
             <Dialog open={!!activeCommentProcessId} onOpenChange={(open) => !open && setActiveCommentProcessId(null)}>
                 <DialogContent className="max-w-2xl">
                     <DialogHeader>
@@ -416,7 +415,6 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
                 </DialogContent>
             </Dialog>
 
-            {/* Task Details Dialog */}
             {selectedTask && (
                 <TaskDetailsDialog
                     open={!!selectedTask}

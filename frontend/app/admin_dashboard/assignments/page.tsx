@@ -1660,18 +1660,24 @@ export default function AssignProcessPage() {
                                                                         )}
                                                                         {entry.attachments && entry.attachments.length > 0 && (
                                                                             <div className="flex flex-wrap gap-2 mt-2">
-                                                                                {entry.attachments.map((att: string, idx: number) => (
-                                                                                    <a
-                                                                                        key={idx}
-                                                                                        href={att}
-                                                                                        target="_blank"
-                                                                                        rel="noopener noreferrer"
-                                                                                        className="text-xs text-primary hover:underline flex items-center gap-1"
-                                                                                    >
-                                                                                        <FileIcon className="h-3 w-3" />
-                                                                                        Attachment {idx + 1}
-                                                                                    </a>
-                                                                                ))}
+                                                                                {entry.attachments.map((att: string, idx: number) => {
+                                                                                    const fileUrl = att.startsWith('http')
+                                                                                        ? att
+                                                                                        : `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/attachments/${att}`;
+                                                                                    const fileName = att.split('/').pop() || `Attachment ${idx + 1}`;
+                                                                                    return (
+                                                                                        <a
+                                                                                            key={idx}
+                                                                                            href={fileUrl}
+                                                                                            target="_blank"
+                                                                                            rel="noopener noreferrer"
+                                                                                            className="text-xs text-primary hover:underline flex items-center gap-1"
+                                                                                        >
+                                                                                            <FileIcon className="h-3 w-3" />
+                                                                                            {fileName}
+                                                                                        </a>
+                                                                                    );
+                                                                                })}
                                                                             </div>
                                                                         )}
                                                                     </div>

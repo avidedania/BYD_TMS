@@ -87,10 +87,6 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 - Deployment
 - Training & documentation
 
-## Development Progress
-
-See `task.md` in the artifacts directory for detailed progress tracking.
-
 ## Shared utilities (lib/)
 
 - **`lib/supabase/service.ts`** – `createServiceRoleClient()`  
@@ -104,10 +100,9 @@ See `task.md` in the artifacts directory for detailed progress tracking.
 
 ## Documentation
 
-- **Phase 1 Plan:** See `phase1_implementation_plan.md`
-- **Time Tracking Spec:** See `time_tracking_feature.md`
-- **Master Plan:** See `master_implementation_plan.md`
-- **Quick Reference:** See `quick_reference.md`
+- **Implementation plans and status:** See `docs/` (e.g. `IMPLEMENTATION_PLAN_TBD.md`, `PROPOSAL_STATUS.md`, `REVISION_PROCESS_IMPLEMENTATION_PLAN.md`)
+- **Redis caching:** See `REDIS_SETUP.md`
+- **Scaling:** See `SCALABILITY.md`
 
 ## License
 

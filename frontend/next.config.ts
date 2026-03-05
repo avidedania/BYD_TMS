@@ -1,20 +1,9 @@
 import type { NextConfig } from "next";
 import path from "path";
-import { fileURLToPath } from "url";
-
-// Config lives in frontend/ — use its directory so Turbopack resolves next/package.json (fixes Netlify)
-const getConfigDir = () => {
-  if (typeof __dirname !== "undefined") return __dirname;
-  try {
-    return path.dirname(fileURLToPath(import.meta.url));
-  } catch {
-    return process.cwd();
-  }
-};
 
 const nextConfig: NextConfig = {
   turbopack: {
-    root: path.resolve(getConfigDir()),
+    root: path.resolve(process.cwd()),
   },
   async redirects() {
     return [

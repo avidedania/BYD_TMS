@@ -5,9 +5,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { Loader2, Briefcase, Building2, Calendar, Clock, ChevronRight, Search, FileText, MessageSquare, History, User, Users, CheckCircle2, Circle, AlertTriangle, Paperclip, Download } from "lucide-react";
+import { Loader2, Briefcase, Building2, Calendar, Clock, ChevronRight, Search, FileText, MessageSquare, History, User, Users, CheckCircle2, Circle, AlertTriangle, Paperclip, Download, Filter } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -75,6 +82,9 @@ export default function ClientJobsPage() {
     const [loadingProcesses, setLoadingProcesses] = useState(false);
     const [selectedProcess, setSelectedProcess] = useState<JobProcess | null>(null);
     const [searchQuery, setSearchQuery] = useState("");
+    const [jobStatusFilter, setJobStatusFilter] = useState<string>("all");
+    const [processStatusFilter, setProcessStatusFilter] = useState<string>("all");
+    const [processSearchQuery, setProcessSearchQuery] = useState("");
     const [comments, setComments] = useState<Comment[]>([]);
     const [loadingComments, setLoadingComments] = useState(false);
     const [newComment, setNewComment] = useState("");
@@ -285,18 +295,39 @@ export default function ClientJobsPage() {
         });
     };
 
-    const filteredJobs = jobs.filter(job => 
-        job.job_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (job.job_number && job.job_number.toLowerCase().includes(searchQuery.toLowerCase()))
-    );
+    const filteredJobs = jobs.filter(job => {
+        const matchesSearch =
+            job.job_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (job.job_number && job.job_number.toLowerCase().includes(searchQuery.toLowerCase()));
+        const matchesStatus = jobStatusFilter === "all" || job.status === jobStatusFilter;
+        return matchesSearch && matchesStatus;
+    });
+
+    const sortedProcesses = jobProcesses
+        .sort((a, b) => (a.process?.sequence_number || 0) - (b.process?.sequence_number || 0));
+    const filteredProcesses = sortedProcesses.filter((process) => {
+        const assignmentStatus = process.assignments?.[0]?.status || process.status || "pending";
+        const matchesStatus = processStatusFilter === "all" || assignmentStatus === processStatusFilter;
+        const displayName = getJobProcessDisplayName(process.process?.name ?? "", { isRevision: process.is_revision, revisionNumber: process.revision_number });
+        const assigneeName = process.assignments?.[0]?.contributor?.full_name || process.assignments?.[0]?.contributor?.email || "";
+        const matchesSearch =
+            !processSearchQuery.trim() ||
+            displayName.toLowerCase().includes(processSearchQuery.toLowerCase()) ||
+            assigneeName.toLowerCase().includes(processSearchQuery.toLowerCase());
+        return matchesStatus && matchesSearch;
+    });
 
     const selectedAssignment = selectedProcess?.assignments?.[0] || null;
 
     return (
-        <div className="flex h-[calc(100vh-4rem)]">
-            {/* First Sidebar - Jobs List */}
-            <div className="w-80 border-r bg-card flex flex-col">
-                <div className="p-4 border-b">
+        <div className="flex h-[calc(100vh-4rem)] overflow-hidden -mt-4 -mx-4 sm:-mt-6 sm:-mx-6">
+            {/* First Sidebar - Jobs (fixed; only list scrolls) */}
+            <div className="w-80 border-r bg-card flex flex-col shrink-0 min-h-0">
+                <div className="p-3 border-b space-y-3 shrink-0">
+                    <div>
+                        <h2 className="font-semibold text-sm">Jobs</h2>
+                        <p className="text-xs text-muted-foreground mt-0.5">Select a job to view its processes</p>
+                    </div>
                     <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
@@ -306,9 +337,25 @@ export default function ClientJobsPage() {
                             className="pl-9 h-9"
                         />
                     </div>
+                    <div className="flex items-center gap-2">
+                        <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <Select value={jobStatusFilter} onValueChange={setJobStatusFilter}>
+                            <SelectTrigger className="h-9 w-full">
+                                <SelectValue placeholder="Status" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All statuses</SelectItem>
+                                <SelectItem value="active">Active</SelectItem>
+                                <SelectItem value="completed">Completed</SelectItem>
+                                <SelectItem value="in_progress">In progress</SelectItem>
+                                <SelectItem value="on_hold">On hold</SelectItem>
+                                <SelectItem value="cancelled">Cancelled</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </div>
 
-                <ScrollArea className="flex-1">
+                <ScrollArea className="flex-1 min-h-0 overflow-auto">
                     {loading ? (
                         <div className="flex items-center justify-center py-12">
                             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -357,15 +404,40 @@ export default function ClientJobsPage() {
                 </ScrollArea>
             </div>
 
-            {/* Second Sidebar - Processes List */}
+            {/* Second Sidebar - Processes (fixed; only list scrolls) */}
             {selectedJob && (
-                <div className="w-80 border-r bg-card flex flex-col">
-                    <div className="p-4 border-b">
-                        <h2 className="font-semibold text-sm">Processes</h2>
-                        <p className="text-xs text-muted-foreground mt-1">{selectedJob.job_name}</p>
+                <div className="w-80 border-r bg-card flex flex-col shrink-0 min-h-0">
+                    <div className="p-3 border-b space-y-3 shrink-0">
+                        <div>
+                            <h2 className="font-semibold text-sm">Processes</h2>
+                            <p className="text-xs text-muted-foreground mt-0.5 truncate">{selectedJob.job_name}</p>
+                        </div>
+                        <div className="relative">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder="Search process or assignee..."
+                                value={processSearchQuery}
+                                onChange={(e) => setProcessSearchQuery(e.target.value)}
+                                className="pl-9 h-9"
+                            />
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
+                            <Select value={processStatusFilter} onValueChange={setProcessStatusFilter}>
+                                <SelectTrigger className="h-9 w-full">
+                                    <SelectValue placeholder="Status" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All statuses</SelectItem>
+                                    <SelectItem value="pending">Pending</SelectItem>
+                                    <SelectItem value="in_progress">In progress</SelectItem>
+                                    <SelectItem value="completed">Completed</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
 
-                    <ScrollArea className="flex-1">
+                    <ScrollArea className="flex-1 min-h-0 overflow-auto">
                         {loadingProcesses ? (
                             <div className="flex items-center justify-center py-12">
                                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -375,11 +447,14 @@ export default function ClientJobsPage() {
                                 <FileText className="h-10 w-10 text-muted-foreground/30 mb-3" />
                                 <p className="text-sm text-muted-foreground">No processes found</p>
                             </div>
+                        ) : filteredProcesses.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+                                <Filter className="h-10 w-10 text-muted-foreground/30 mb-3" />
+                                <p className="text-sm text-muted-foreground">No processes match filters</p>
+                            </div>
                         ) : (
                             <div className="p-2">
-                                {jobProcesses
-                                    .sort((a, b) => (a.process?.sequence_number || 0) - (b.process?.sequence_number || 0))
-                                    .map((process) => {
+                                {filteredProcesses.map((process) => {
                                         const assignment = process.assignments?.[0];
                                         const isSelected = selectedProcess?.id === process.id;
                                         
@@ -419,12 +494,12 @@ export default function ClientJobsPage() {
                 </div>
             )}
 
-            {/* Main Panel - Process Details */}
-            <div className="flex-1 flex flex-col bg-background">
+            {/* Main Panel - Process Details (fixed; only this panel scrolls) */}
+            <div className="flex-1 flex flex-col min-h-0 bg-background overflow-hidden">
                 {selectedProcess ? (
                     <>
-                        {/* Process Header */}
-                        <div className="p-6 border-b">
+                        {/* Process Header - fixed at top of panel */}
+                        <div className="p-6 border-b shrink-0">
                             <div className="flex items-start justify-between">
                                 <div className="flex-1">
                                     <div className="flex items-center gap-3 mb-2">
@@ -448,8 +523,8 @@ export default function ClientJobsPage() {
                             </div>
                         </div>
 
-                        {/* Process Content */}
-                        <ScrollArea className="flex-1">
+                        {/* Process Content - scrollable area only */}
+                        <ScrollArea className="flex-1 min-h-0 overflow-auto">
                             <div className="p-6 space-y-6">
                                 {/* Assignment Info */}
                                 {selectedAssignment && (
@@ -795,17 +870,24 @@ export default function ClientJobsPage() {
                                                                         )}
                                                                         {entry.attachments && entry.attachments.length > 0 && (
                                                                             <div className="flex flex-wrap gap-2 mt-2">
-                                                                                {entry.attachments.map((att: string, idx: number) => (
-                                                                                    <a
-                                                                                        key={idx}
-                                                                                        href={att}
-                                                                                        target="_blank"
-                                                                                        rel="noopener noreferrer"
-                                                                                        className="text-xs text-primary hover:underline"
-                                                                                    >
-                                                                                        Attachment {idx + 1}
-                                                                                    </a>
-                                                                                ))}
+                                                                                {entry.attachments.map((att: string, idx: number) => {
+                                                                                    const fileUrl = att.startsWith('http')
+                                                                                        ? att
+                                                                                        : `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/attachments/${att}`;
+                                                                                    const fileName = att.split('/').pop() || `Attachment ${idx + 1}`;
+                                                                                    return (
+                                                                                        <a
+                                                                                            key={idx}
+                                                                                            href={fileUrl}
+                                                                                            target="_blank"
+                                                                                            rel="noopener noreferrer"
+                                                                                            className="text-xs text-primary hover:underline inline-flex items-center gap-1"
+                                                                                        >
+                                                                                            <Paperclip className="h-3 w-3" />
+                                                                                            {fileName}
+                                                                                        </a>
+                                                                                    );
+                                                                                })}
                                                                             </div>
                                                                         )}
                                                                     </div>
