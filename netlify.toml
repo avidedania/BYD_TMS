@@ -1,5 +1,5 @@
-# Build and deploy the Next.js app from frontend/ so cwd and paths are correct (fixes Turbopack root)
+# Build from frontend/ so cwd and Turbopack paths are correct.
+# Do NOT set publish — let @netlify/plugin-nextjs control output (fixes 404 on chunks + wrong MIME).
 [build]
   base = "frontend"
   command = "npm run build"
-  publish = ".next"
