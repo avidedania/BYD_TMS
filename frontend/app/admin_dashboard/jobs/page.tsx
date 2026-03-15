@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AddEditJobDialog } from "@/components/jobs/AddEditJobDialog";
+import { CreateJobStepperDialog } from "@/components/jobs/CreateJobStepperDialog";
 import { JobDetailsDialog } from "@/components/jobs/JobDetailsDialog";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
@@ -51,7 +52,7 @@ export default function JobsPage() {
     const [statusFilter, setStatusFilter] = useState("all");
     const [priorityFilter, setPriorityFilter] = useState("all");
 
-    const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+    const [isCreateStepperOpen, setIsCreateStepperOpen] = useState(false);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -136,13 +137,24 @@ export default function JobsPage() {
                         </Link>
                     </Button>
                     <ExportButton data={jobs} entityType="jobs" />
-                    <Button onClick={() => setIsAddDialogOpen(true)}>
+                    <Button onClick={() => setIsCreateStepperOpen(true)}>
                         <Plus className="mr-2 h-4 w-4" />
                         Create Job
                     </Button>
                 </div>
             </div>
 
+            <CreateJobStepperDialog
+                open={isCreateStepperOpen}
+                onClose={() => setIsCreateStepperOpen(false)}
+                onSuccess={() => {
+                    setIsCreateStepperOpen(false);
+                    fetchJobs();
+                }}
+                variant="card"
+            />
+
+            {!isCreateStepperOpen && (
             <Card>
                 <CardHeader>
                     <CardTitle>Job List</CardTitle>
@@ -194,7 +206,7 @@ export default function JobsPage() {
                         <div className="text-center py-12">
                             <Briefcase className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
                             <p className="text-muted-foreground">No jobs found</p>
-                            <Button variant="outline" className="mt-4" onClick={() => setIsAddDialogOpen(true)}>
+                            <Button variant="outline" className="mt-4" onClick={() => setIsCreateStepperOpen(true)}>
                                 <Plus className="mr-2 h-4 w-4" />
                                 Create First Job
                             </Button>
@@ -290,12 +302,7 @@ export default function JobsPage() {
                     )}
                 </CardContent>
             </Card>
-
-            <AddEditJobDialog
-                open={isAddDialogOpen}
-                onClose={() => setIsAddDialogOpen(false)}
-                onSuccess={fetchJobs}
-            />
+            )}
 
             <AddEditJobDialog
                 open={isEditDialogOpen}

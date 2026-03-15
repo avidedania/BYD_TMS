@@ -6,7 +6,7 @@ import { canUserAssignWork } from '@/lib/user-type'
 
 const createJobSchema = z.object({
     job_name: z.string().min(1, 'Job name is required'),
-    description: z.string().optional(),
+    description: z.string().optional().nullable().transform(v => v ?? undefined),
     client_id: z.string().uuid('Invalid client ID'),
     start_date: z.string().optional().nullable(),
     end_date: z.string().optional().nullable(),
@@ -16,6 +16,7 @@ const createJobSchema = z.object({
     size: z.string().max(50).optional().nullable(),
     quantity: z.union([z.number().int().positive(), z.literal(""), z.null()]).optional().transform(val => val === "" || val === null ? undefined : val),
     priority: z.enum(['low', 'medium', 'high']).default('medium'),
+    // Process IDs selected in Step 3 (Select processes); link job to these processes.
     process_ids: z.array(z.string().uuid()).optional(),
 })
 
@@ -246,43 +247,41 @@ export async function GET(request: Request) {
     }
 }
 
-// Helper function to insert job processes with column name detection.
-// sequence_number is 1, 2, 3... per job (per-job serial).
+// Helper to insert job_processes. Uses minimal columns so it works across schema versions.
+// Some DBs have only job_id + process_lookup_id (restructure_hierarchy); others add status, sequence_number later.
 async function insertJobProcesses(supabase: any, jobId: string, processIds: string[]) {
-    // Try with process_lookup_id first (used in migrations)
-    const jobProcessesLookup = processIds.map((processId: string, index: number) => ({
+    // 1) Minimal insert: only job_id + process_lookup_id (no status, no sequence_number).
+    //    This matches the base table and avoids "Could not find sequence_number/status column" in schema cache.
+    const minimalLookup = processIds.map((processId: string) => ({
         job_id: jobId,
         process_lookup_id: processId,
-        status: 'pending',
-        sequence_number: index + 1,
     }))
 
-    console.log('Attempting insert with process_lookup_id...')
+    console.log('Attempting insert with process_lookup_id (minimal columns)...')
     let { data, error } = await supabase
         .from('job_processes')
-        .insert(jobProcessesLookup)
+        .insert(minimalLookup)
         .select()
 
     if (error) {
-        console.log('process_lookup_id failed:', error.message)
-        
-        // If that fails, try with process_id (used in schema.sql)
-        if (error.message.includes('process_lookup_id') || error.code === '42703') {
-            console.log('Attempting insert with process_id...')
-            const jobProcessesId = processIds.map((processId: string, index: number) => ({
+        console.log('process_lookup_id failed:', error.message, 'code:', error.code)
+        const isColumnMissing = error.code === '42703' || (error.message && (
+            (error.message.includes('process_lookup_id') || error.message.includes("'process_lookup_id'")) ||
+            (error.message.includes('column') && (error.message.includes('does not exist') || error.message.includes('schema cache')))
+        ))
+        if (isColumnMissing) {
+            console.log('Attempting insert with process_id (minimal columns)...')
+            const minimalId = processIds.map((processId: string) => ({
                 job_id: jobId,
                 process_id: processId,
-                status: 'pending',
-                sequence_number: index + 1,
             }))
-
             const result = await supabase
                 .from('job_processes')
-                .insert(jobProcessesId)
+                .insert(minimalId)
                 .select()
-            
             data = result.data
             error = result.error
+            if (error) console.log('process_id insert failed:', error.message)
         }
     }
 
@@ -311,9 +310,10 @@ export async function POST(request: Request) {
 
         const supabase = createServiceRoleClient()
 
-        const { process_ids, ...jobData } = validatedData
-        
-        console.log('Process IDs to link:', process_ids)
+        const { process_ids: rawProcessIds, ...jobData } = validatedData
+        // Normalize: ensure we always have an array of UUIDs for linking (from Step 3 selection).
+        const process_ids = Array.isArray(rawProcessIds) ? rawProcessIds.filter((id): id is string => typeof id === 'string' && id.length > 0) : []
+        console.log('Process IDs to link:', process_ids.length, process_ids)
 
         // Generate job number in 3-digit sequence + MM-YYYY format (e.g. 001-02-2026)
         const now = new Date()
@@ -363,8 +363,8 @@ export async function POST(request: Request) {
 
         console.log('Job created successfully:', job.id)
 
-        // Create job_processes entries for selected processes
-        if (process_ids && process_ids.length > 0) {
+        // Create job_processes entries for selected processes (from Step 3). Step 4 will assign contributors to these.
+        if (process_ids.length > 0) {
             console.log('Linking', process_ids.length, 'processes to job', job.id)
             
             const { data: insertedProcesses, error: processError } = await insertJobProcesses(
@@ -381,14 +381,44 @@ export async function POST(request: Request) {
                     data: job,
                     warning: `Job created but processes could not be linked: ${processError.message}`
                 }, { status: 201 })
-            } else {
-                console.log('Successfully linked processes:', insertedProcesses?.length || 0)
+            }
+            console.log('Successfully linked processes:', insertedProcesses?.length || 0)
+            // Enrich job_processes with process details so the client can show them in Step 4 without a separate fetch
+            if (insertedProcesses && insertedProcesses.length > 0) {
+                const enrichedJobProcesses = await Promise.all(
+                    insertedProcesses.map(async (jp: { id: string; job_id: string; process_lookup_id?: string; process_id?: string }) => {
+                        const processId = jp.process_lookup_id || jp.process_id
+                        let process = null
+                        if (processId) {
+                            const { data: processData } = await supabase
+                                .from('processes')
+                                .select('id, name, sequence_number')
+                                .eq('id', processId)
+                                .single()
+                            process = processData
+                        }
+                        return {
+                            ...jp,
+                            process_lookup_id: processId || jp.process_lookup_id,
+                            process,
+                        }
+                    })
+                )
+                return NextResponse.json({
+                    success: true,
+                    data: { ...job, job_processes: enrichedJobProcesses },
+                }, { status: 201 })
             }
         }
 
+        // No process_ids provided or insert returned no rows; Step 4 will need to fetch or show empty list.
+        const warning = process_ids.length === 0
+            ? 'No processes were sent with the request. Select processes in Step 3 before continuing.'
+            : null
         return NextResponse.json({
             success: true,
             data: job,
+            ...(warning && { warning }),
         }, { status: 201 })
     } catch (error: any) {
         console.error('Error in POST /api/jobs:', error)

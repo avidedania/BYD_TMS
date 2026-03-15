@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { UserNav } from "@/components/layout/UserNav";
+import { BackButton } from "@/components/layout/BackButton";
 
 interface DashboardHeaderProps {
     title?: string;
@@ -26,9 +27,12 @@ export function DashboardHeader({ title, description, children }: DashboardHeade
         return lastSegment.charAt(0).toUpperCase() + lastSegment.slice(1).replace(/-/g, ' ');
     };
 
+    const showBack = pathname !== "/admin_dashboard";
+
     return (
         <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background px-6 shadow-sm">
-            {/* Left side - Page Title */}
+            {/* Left side - Back + Page Title */}
+            {showBack && <BackButton href="/admin_dashboard" />}
             <div className="flex flex-col justify-center">
                 <h1 className="text-lg font-semibold md:text-xl leading-none">
                     {getPageTitle()}

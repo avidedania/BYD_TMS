@@ -25,7 +25,8 @@ interface AddEditClientDialogProps {
     open: boolean;
     onClose: () => void;
     client?: Client | null;
-    onSuccess: () => void;
+    /** Called when save succeeds. When creating, may be called with the new client (e.g. after Done on password screen). */
+    onSuccess: (createdClient?: Client) => void;
 }
 
 export function AddEditClientDialog({
@@ -50,6 +51,7 @@ export function AddEditClientDialog({
     const [error, setError] = useState("");
     const [generatedPassword, setGeneratedPassword] = useState("");
     const [passwordCopied, setPasswordCopied] = useState(false);
+    const [createdClient, setCreatedClient] = useState<Client | null>(null);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -74,6 +76,7 @@ export function AddEditClientDialog({
 
             if (!isEdit && data.password) {
                 setGeneratedPassword(data.password);
+                if (data.data) setCreatedClient(data.data);
             } else {
                 toast({
                     title: "Success",
@@ -135,6 +138,7 @@ export function AddEditClientDialog({
         setError("");
         setGeneratedPassword("");
         setPasswordCopied(false);
+        setCreatedClient(null);
         onClose();
     };
 
@@ -176,7 +180,7 @@ export function AddEditClientDialog({
                     </div>
 
                     <DialogFooter>
-                        <Button onClick={() => { onSuccess(); handleClose(); }}>Done</Button>
+                        <Button onClick={() => { onSuccess(createdClient ?? undefined); handleClose(); }}>Done</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

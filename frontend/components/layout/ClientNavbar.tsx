@@ -8,6 +8,7 @@ import { Briefcase, BarChart3, Home, User, Menu, X } from "lucide-react";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { UserNav } from "@/components/layout/UserNav";
+import { BackButton } from "@/components/layout/BackButton";
 
 const navigation = [
     { name: "Home", href: "/client_dashboard", icon: Home },
@@ -44,11 +45,13 @@ export function ClientNavbar() {
 
     const pageTitle = getPageTitle();
     const pageDescription = getDescription();
+    const showBack = pathname !== "/client_dashboard";
 
     return (
         <>
             <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background px-4 sm:px-6 shadow-sm">
-                {/* Left: Logo + Titles */}
+                {/* Left: Back + Logo + Titles */}
+                {showBack && <BackButton href="/client_dashboard" />}
                 <div className="flex items-center gap-3 mr-2 sm:mr-6">
                     <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
                         <Briefcase className="h-5 w-5 text-primary-foreground" />
