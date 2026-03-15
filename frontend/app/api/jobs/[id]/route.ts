@@ -228,12 +228,14 @@ export async function PUT(
                 .map(jp => jp.id)
             console.log('Job processes to remove:', toRemove)
 
-            // Add new processes
+            // Add new processes (sequence_number: per-job 1, 2, 3...)
             if (toAdd.length > 0) {
-                const newJP = toAdd.map(processId => ({
+                const maxSeq = (existingJP || []).reduce((max: number, jp: any) => Math.max(max, jp.sequence_number ?? 0), 0)
+                const newJP = toAdd.map((processId, index) => ({
                     job_id: id,
                     [processColumn]: processId,
-                    status: 'pending'
+                    status: 'pending',
+                    sequence_number: maxSeq + index + 1,
                 }))
 
                 console.log('Inserting new job_processes:', newJP)

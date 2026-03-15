@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { useDropzone } from "react-dropzone";
 import {
     Dialog,
     DialogContent,
@@ -67,7 +68,6 @@ export function SubmitProcessDialog({
     const [loading, setLoading] = useState(false);
     const [timeEntries, setTimeEntries] = useState<TimeEntry[]>([]);
     const [loadingEntries, setLoadingEntries] = useState(false);
-    const fileInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         if (open && assignmentId) {
@@ -108,18 +108,22 @@ export function SubmitProcessDialog({
         return { hours, minutes, totalMinutes };
     };
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const selectedFiles = Array.from(e.target.files || []);
+    const addFiles = useCallback((selectedFiles: File[]) => {
         const newFiles = selectedFiles.map(file => ({
             file,
             preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined
         }));
         setFiles(prev => [...prev, ...newFiles]);
-        
-        if (fileInputRef.current) {
-            fileInputRef.current.value = '';
-        }
-    };
+    }, []);
+
+    const { getRootProps, getInputProps, isDragActive } = useDropzone({
+        onDrop: addFiles,
+        multiple: true,
+        maxSize: 10 * 1024 * 1024,
+        accept: { 'image/*': [], 'application/pdf': ['.pdf'], 'application/msword': ['.doc'], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'], 'application/vnd.ms-excel': ['.xls'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'], 'text/plain': ['.txt'], 'application/zip': ['.zip'], 'application/x-rar-compressed': ['.rar'] },
+        noClick: false,
+        noKeyboard: false,
+    });
 
     const removeFile = (index: number) => {
         setFiles(prev => {
@@ -338,29 +342,22 @@ export function SubmitProcessDialog({
                         </p>
                     </div>
 
-                    {/* File Upload */}
+                    {/* File Upload - drag & drop */}
                     <div className="space-y-2">
                         <Label>Final Deliverables / Attachments</Label>
                         <div
-                            onClick={() => fileInputRef.current?.click()}
-                            className="border-2 border-dashed rounded-lg p-4 text-center cursor-pointer hover:border-primary/50 hover:bg-muted/30 transition-colors"
+                            {...getRootProps()}
+                            className={`border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors ${isDragActive ? 'border-primary bg-primary/5' : 'hover:border-primary/50 hover:bg-muted/30'}`}
                         >
+                            <input {...getInputProps()} />
                             <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
                             <p className="text-sm text-muted-foreground">
-                                Click to upload final deliverables
+                                {isDragActive ? 'Drop the files here...' : 'Drag & drop files here, or click to select'}
                             </p>
                             <p className="text-xs text-muted-foreground mt-1">
-                                Support multiple files (images, PDFs, documents)
+                                Support multiple files (images, PDFs, documents, zip). Max 10MB per file.
                             </p>
                         </div>
-                        <input
-                            ref={fileInputRef}
-                            type="file"
-                            multiple
-                            onChange={handleFileChange}
-                            className="hidden"
-                            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,.rar"
-                        />
                     </div>
 
                     {/* File Preview */}

@@ -101,7 +101,7 @@ export function FileUpload({ taskId, jobId, onUploadComplete }: FileUploadProps)
                 {...getRootProps()}
                 className={`
                     border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors
-                    ${isDragActive ? 'border-primary bg-primary/5' : 'border-muted-foreground/25 hover:border-primary/50'}
+                    ${isDragActive ? 'border-primary bg-primary/10 ring-2 ring-primary/20' : 'border-muted-foreground/25 hover:border-primary/50'}
                 `}
             >
                 <input {...getInputProps()} />

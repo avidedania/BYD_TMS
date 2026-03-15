@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -113,6 +114,7 @@ interface Attachment {
 }
 
 export default function TeamWorkPage() {
+    const router = useRouter();
     const { user } = useAuth();
     const [jobs, setJobs] = useState<Job[]>([]);
     const [loading, setLoading] = useState(true);
@@ -135,19 +137,43 @@ export default function TeamWorkPage() {
     const [loadingAttachments, setLoadingAttachments] = useState(false);
 
     useEffect(() => {
+        if (!user) return;
         fetchJobs();
-    }, []);
+    }, [user]);
 
     const fetchJobs = async () => {
+        if (!user?.id) {
+            setLoading(false);
+            return;
+        }
         setLoading(true);
         try {
-            const res = await fetch('/api/jobs?include_processes=true&include_assignments=true');
-            const data = await res.json();
-            if (data.success) {
-                setJobs(data.data || []);
+            const assignRes = await fetch('/api/job-process-assignments?limit=1', { credentials: 'include' });
+            const assignData = await assignRes.json();
+            const hasAssignments = assignData.success && (assignData.data?.length ?? 0) > 0;
+            if (!hasAssignments) {
+                router.replace('/contributor_dashboard');
+                setLoading(false);
+                return;
             }
+            const res = await fetch('/api/jobs?include_processes=true&include_assignments=true', { credentials: 'include' });
+            const data = await res.json();
+            if (!data.success) {
+                setJobs([]);
+                setLoading(false);
+                return;
+            }
+            const allJobs = data.data || [];
+            const myId = user.id;
+            const filtered = allJobs.filter((job: Job) =>
+                job.job_processes?.some((jp: JobProcess) =>
+                    jp.assignments?.some((a: Assignment) => a.contributor_id === myId)
+                )
+            );
+            setJobs(filtered);
         } catch (error) {
             console.error('Error fetching jobs:', error);
+            setJobs([]);
         } finally {
             setLoading(false);
         }

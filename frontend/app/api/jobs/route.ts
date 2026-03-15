@@ -246,13 +246,15 @@ export async function GET(request: Request) {
     }
 }
 
-// Helper function to insert job processes with column name detection
+// Helper function to insert job processes with column name detection.
+// sequence_number is 1, 2, 3... per job (per-job serial).
 async function insertJobProcesses(supabase: any, jobId: string, processIds: string[]) {
     // Try with process_lookup_id first (used in migrations)
-    const jobProcessesLookup = processIds.map((processId: string) => ({
+    const jobProcessesLookup = processIds.map((processId: string, index: number) => ({
         job_id: jobId,
         process_lookup_id: processId,
-        status: 'pending'
+        status: 'pending',
+        sequence_number: index + 1,
     }))
 
     console.log('Attempting insert with process_lookup_id...')
@@ -267,10 +269,11 @@ async function insertJobProcesses(supabase: any, jobId: string, processIds: stri
         // If that fails, try with process_id (used in schema.sql)
         if (error.message.includes('process_lookup_id') || error.code === '42703') {
             console.log('Attempting insert with process_id...')
-            const jobProcessesId = processIds.map((processId: string) => ({
+            const jobProcessesId = processIds.map((processId: string, index: number) => ({
                 job_id: jobId,
                 process_id: processId,
-                status: 'pending'
+                status: 'pending',
+                sequence_number: index + 1,
             }))
 
             const result = await supabase
