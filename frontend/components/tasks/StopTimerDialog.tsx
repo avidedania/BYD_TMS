@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
+import { useDropzone } from "react-dropzone";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { Loader2, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -21,6 +21,16 @@ export function StopTimerDialog({ open, onClose, onConfirm, loading = false, tas
     const [file, setFile] = useState<File | null>(null);
     const [error, setError] = useState("");
     const [uploading, setUploading] = useState(false);
+
+    const { getRootProps, getInputProps, isDragActive } = useDropzone({
+        onDrop: useCallback((acceptedFiles: File[]) => {
+            setFile(acceptedFiles[0] ?? null);
+        }, []),
+        maxFiles: 1,
+        maxSize: 10 * 1024 * 1024,
+        noClick: false,
+        noKeyboard: false,
+    });
 
     const handleSubmit = async () => {
         if (!notes.trim()) {
@@ -94,14 +104,16 @@ export function StopTimerDialog({ open, onClose, onConfirm, loading = false, tas
                     </div>
 
                     <div className="grid gap-2">
-                        <Label htmlFor="file-upload">Attachment (Optional)</Label>
-                        <div className="flex items-center gap-2">
-                            <Input
-                                id="file-upload"
-                                type="file"
-                                onChange={(e) => setFile(e.target.files?.[0] || null)}
-                                className="cursor-pointer"
-                            />
+                        <Label>Attachment (Optional)</Label>
+                        <div
+                            {...getRootProps()}
+                            className={`border-2 border-dashed rounded-lg p-3 text-center cursor-pointer transition-colors ${isDragActive ? 'border-primary bg-primary/5' : 'hover:border-primary/50 hover:bg-muted/30'}`}
+                        >
+                            <input {...getInputProps()} />
+                            <Upload className="h-6 w-6 mx-auto text-muted-foreground mb-1" />
+                            <p className="text-sm text-muted-foreground">
+                                {isDragActive ? 'Drop file here...' : 'Drag & drop or click to select'}
+                            </p>
                         </div>
                         {file && <p className="text-xs text-muted-foreground">Selected: {file.name}</p>}
                     </div>

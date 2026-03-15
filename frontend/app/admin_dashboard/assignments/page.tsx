@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useDropzone } from "react-dropzone";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -562,6 +563,26 @@ export default function AssignProcessPage() {
             setEditAttachments(prev => [...prev, ...Array.from(e.target.files!)]);
         }
     };
+
+    const addAssignmentDropzone = useDropzone({
+        onDrop: useCallback((accepted: File[]) => {
+            setAttachments(prev => [...prev, ...accepted]);
+        }, []),
+        multiple: true,
+        maxSize: 10 * 1024 * 1024,
+        noClick: false,
+        noKeyboard: false,
+    });
+
+    const editAssignmentDropzone = useDropzone({
+        onDrop: useCallback((accepted: File[]) => {
+            setEditAttachments(prev => [...prev, ...accepted]);
+        }, []),
+        multiple: true,
+        maxSize: 10 * 1024 * 1024,
+        noClick: false,
+        noKeyboard: false,
+    });
 
     const removeEditAttachment = (index: number) => {
         setEditAttachments(prev => prev.filter((_, i) => i !== index));
@@ -1151,11 +1172,19 @@ export default function AssignProcessPage() {
                                     <Paperclip className="h-4 w-4 text-muted-foreground" />
                                     <span className="text-sm font-medium">Attachments (optional)</span>
                                 </div>
-                                <label className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/25 py-4 px-4 hover:border-muted-foreground/40 transition-colors cursor-pointer">
+                                <div
+                                    {...addAssignmentDropzone.getRootProps()}
+                                    className={cn(
+                                        "flex flex-col items-center justify-center rounded-lg border-2 border-dashed py-4 px-4 transition-colors cursor-pointer",
+                                        addAssignmentDropzone.isDragActive ? "border-primary bg-primary/5" : "border-muted-foreground/25 hover:border-muted-foreground/40"
+                                    )}
+                                >
+                                    <input {...addAssignmentDropzone.getInputProps()} />
                                     <Upload className="h-6 w-6 text-muted-foreground mb-1" />
-                                    <span className="text-xs text-muted-foreground">Click to add files</span>
-                                    <Input type="file" multiple onChange={handleFileChange} className="hidden" />
-                                </label>
+                                    <span className="text-xs text-muted-foreground">
+                                        {addAssignmentDropzone.isDragActive ? "Drop files here..." : "Drag & drop or click to add files"}
+                                    </span>
+                                </div>
                                 {attachments.length > 0 && (
                                     <div className="space-y-1">
                                         {attachments.map((file, index) => (
@@ -1341,17 +1370,20 @@ export default function AssignProcessPage() {
                                 </div>
                             )}
                             
-                            {/* Upload New Attachments */}
-                            <div className="border-2 border-dashed rounded-md p-4">
+                            {/* Upload New Attachments - drag & drop */}
+                            <div
+                                {...editAssignmentDropzone.getRootProps()}
+                                className={cn(
+                                    "border-2 border-dashed rounded-md p-4 cursor-pointer transition-colors",
+                                    editAssignmentDropzone.isDragActive ? "border-primary bg-primary/5" : "hover:border-primary/50"
+                                )}
+                            >
+                                <input {...editAssignmentDropzone.getInputProps()} />
                                 <div className="flex flex-col items-center gap-2">
                                     <Upload className="h-6 w-6 text-muted-foreground" />
-                                    <p className="text-sm text-muted-foreground">Add new attachments</p>
-                                    <Input
-                                        type="file"
-                                        multiple
-                                        onChange={handleEditFileChange}
-                                        className="max-w-[200px]"
-                                    />
+                                    <p className="text-sm text-muted-foreground">
+                                        {editAssignmentDropzone.isDragActive ? "Drop files here..." : "Drag & drop or click to add new attachments"}
+                                    </p>
                                 </div>
                             </div>
                             

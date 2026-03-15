@@ -196,13 +196,22 @@ export async function POST(request: NextRequest) {
     }
 }
 
-// GET /api/job-process-assignments - Get assignments
+// GET /api/job-process-assignments - Get assignments (contributors see only their own unless admin/can_assign)
 export async function GET(request: NextRequest) {
     try {
+        const authClient = await createClient();
+        const { data: { user }, error: authError } = await authClient.auth.getUser();
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+        }
+
         const supabase = createServiceRoleClient();
         const { searchParams } = new URL(request.url);
         const job_process_id = searchParams.get('job_process_id');
-        const contributor_id = searchParams.get('contributor_id');
+        const contributor_idParam = searchParams.get('contributor_id');
+        const limit = searchParams.get('limit');
+
+        const canAssign = await canUserAssignWork(user.id, authClient);
 
         // Detect contributor column name
         const contributorCol = await getContributorColumnName(supabase);
@@ -212,12 +221,20 @@ export async function GET(request: NextRequest) {
             .select('*')
             .order('created_at', { ascending: false });
 
+        // Contributors without assign permission see only their own assignments
+        if (!canAssign) {
+            query = query.eq(contributorCol, user.id);
+        } else if (contributor_idParam) {
+            query = query.eq(contributorCol, contributor_idParam);
+        }
+
         if (job_process_id) {
             query = query.eq('job_process_id', job_process_id);
         }
 
-        if (contributor_id) {
-            query = query.eq(contributorCol, contributor_id);
+        if (limit) {
+            const n = parseInt(limit, 10);
+            if (!isNaN(n) && n > 0) query = query.limit(n);
         }
 
         const { data: assignments, error } = await query;

@@ -56,6 +56,12 @@ interface JobProcess {
     };
 }
 
+interface Contributor {
+    id: string;
+    full_name: string;
+    email?: string;
+}
+
 interface AddEditJobDialogProps {
     open: boolean;
     onClose: () => void;
@@ -76,6 +82,8 @@ export function AddEditJobDialog({
     const [processes, setProcesses] = useState<Process[]>([]);
     const [selectedProcesses, setSelectedProcesses] = useState<string[]>([]);
     const [existingJobProcesses, setExistingJobProcesses] = useState<JobProcess[]>([]);
+    const [contributors, setContributors] = useState<Contributor[]>([]);
+    const [selectedContributors, setSelectedContributors] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
     const [loadingProcesses, setLoadingProcesses] = useState(false);
     const [error, setError] = useState("");
@@ -126,9 +134,11 @@ export function AddEditJobDialog({
                     priority: "medium",
                 });
                 setSelectedProcesses([]);
+                setSelectedContributors([]);
             }
             fetchClients();
             fetchProcesses();
+            fetchContributors();
             if (job?.id) {
                 fetchJobProcesses(job.id);
             }
@@ -157,6 +167,26 @@ export function AddEditJobDialog({
         } catch (error) {
             console.error('Error fetching processes:', error);
         }
+    };
+
+    const fetchContributors = async () => {
+        try {
+            const response = await fetch('/api/employees', { credentials: 'include' });
+            const data = await response.json();
+            if (data.success) {
+                setContributors((data.data || []).filter((e: any) => e.is_active !== false));
+            }
+        } catch (error) {
+            console.error('Error fetching contributors:', error);
+        }
+    };
+
+    const handleContributorToggle = (contributorId: string) => {
+        setSelectedContributors((prev) =>
+            prev.includes(contributorId)
+                ? prev.filter((id) => id !== contributorId)
+                : [...prev, contributorId]
+        );
     };
 
     const fetchJobProcesses = async (jobId: string) => {
@@ -226,6 +256,7 @@ export function AddEditJobDialog({
                 method,
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
+                credentials: "include",
             });
 
             const data = await response.json();
@@ -235,10 +266,49 @@ export function AddEditJobDialog({
                 throw new Error(data.error || "Failed to save job");
             }
 
-            toast({
-                title: "Success",
-                description: `Job ${isEdit ? "updated" : "created"} successfully`,
-            });
+            const createdJobId = !isEdit && data.data?.id ? data.data.id : null;
+
+            // When creating a job with contributors selected, assign them to all created job processes
+            if (!isEdit && createdJobId && selectedContributors.length > 0 && selectedProcesses.length > 0) {
+                try {
+                    const jpRes = await fetch(`/api/job-processes?job_id=${createdJobId}`, { credentials: "include" });
+                    const jpData = await jpRes.json();
+                    const jobProcesses = (jpData.success && jpData.data) ? jpData.data : [];
+                    let assigned = 0;
+                    for (const jp of jobProcesses) {
+                        for (const contributorId of selectedContributors) {
+                            const assignRes = await fetch("/api/job-process-assignments", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                credentials: "include",
+                                body: JSON.stringify({
+                                    job_process_id: jp.id,
+                                    contributor_id: contributorId,
+                                }),
+                            });
+                            const assignData = await assignRes.json();
+                            if (assignData.success) assigned++;
+                        }
+                    }
+                    toast({
+                        title: "Success",
+                        description: assigned > 0
+                            ? `Job created and ${assigned} assignment(s) created for selected contributors.`
+                            : "Job created successfully.",
+                    });
+                } catch (assignErr: any) {
+                    toast({
+                        title: "Job created",
+                        description: "Assignments could not be created: " + (assignErr.message || "Unknown error"),
+                        variant: "destructive",
+                    });
+                }
+            } else {
+                toast({
+                    title: "Success",
+                    description: `Job ${isEdit ? "updated" : "created"} successfully`,
+                });
+            }
             onSuccess();
             handleClose();
         } catch (err: any) {
@@ -263,6 +333,7 @@ export function AddEditJobDialog({
             priority: "medium",
         });
         setSelectedProcesses([]);
+        setSelectedContributors([]);
         setExistingJobProcesses([]);
         setError("");
         onClose();
@@ -517,6 +588,45 @@ export function AddEditJobDialog({
                                 </p>
                             )}
                         </div>
+
+                        {/* Assign to contributors - only when creating and at least one process selected */}
+                        {!isEdit && selectedProcesses.length > 0 && (
+                            <div className="col-span-2 space-y-2">
+                                <Label>Assign to contributors (optional)</Label>
+                                <p className="text-sm text-muted-foreground">
+                                    Assign the selected processes to these contributors. They will be assigned to every process you selected above.
+                                </p>
+                                <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto space-y-3">
+                                    {contributors.length === 0 ? (
+                                        <p className="text-sm text-muted-foreground">No contributors found.</p>
+                                    ) : (
+                                        contributors.map((c) => (
+                                            <div key={c.id} className="flex items-center space-x-3">
+                                                <Checkbox
+                                                    id={`contributor-${c.id}`}
+                                                    checked={selectedContributors.includes(c.id)}
+                                                    onCheckedChange={() => handleContributorToggle(c.id)}
+                                                />
+                                                <label
+                                                    htmlFor={`contributor-${c.id}`}
+                                                    className="text-sm cursor-pointer flex-1"
+                                                >
+                                                    {c.full_name}
+                                                    {c.email && (
+                                                        <span className="text-muted-foreground ml-1">({c.email})</span>
+                                                    )}
+                                                </label>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                                {selectedContributors.length > 0 && (
+                                    <p className="text-sm text-green-600">
+                                        {selectedContributors.length} contributor{selectedContributors.length !== 1 ? "s" : ""} selected
+                                    </p>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     <DialogFooter>

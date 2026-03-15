@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useCallback } from "react";
+import { useDropzone } from "react-dropzone";
 import {
     Dialog,
     DialogContent,
@@ -42,21 +43,23 @@ export function StopTimerDialog({
     const [notes, setNotes] = useState("");
     const [files, setFiles] = useState<UploadedFile[]>([]);
     const [loading, setLoading] = useState(false);
-    const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const selectedFiles = Array.from(e.target.files || []);
+    const addFiles = useCallback((selectedFiles: File[]) => {
         const newFiles = selectedFiles.map(file => ({
             file,
             preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined
         }));
         setFiles(prev => [...prev, ...newFiles]);
-        
-        // Reset input
-        if (fileInputRef.current) {
-            fileInputRef.current.value = '';
-        }
-    };
+    }, []);
+
+    const { getRootProps, getInputProps, isDragActive } = useDropzone({
+        onDrop: addFiles,
+        multiple: true,
+        maxSize: 10 * 1024 * 1024,
+        accept: { 'image/*': [], 'application/pdf': ['.pdf'], 'application/msword': ['.doc'], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'], 'application/vnd.ms-excel': ['.xls'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'], 'text/plain': ['.txt'] },
+        noClick: false,
+        noKeyboard: false,
+    });
 
     const removeFile = (index: number) => {
         setFiles(prev => {
@@ -202,29 +205,22 @@ export function StopTimerDialog({
                         </p>
                     </div>
 
-                    {/* File Upload */}
+                    {/* File Upload - drag & drop */}
                     <div className="space-y-2">
                         <Label>Attachments</Label>
                         <div
-                            onClick={() => fileInputRef.current?.click()}
-                            className="border-2 border-dashed rounded-lg p-4 text-center cursor-pointer hover:border-primary/50 hover:bg-muted/30 transition-colors"
+                            {...getRootProps()}
+                            className={`border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors ${isDragActive ? 'border-primary bg-primary/5' : 'hover:border-primary/50 hover:bg-muted/30'}`}
                         >
+                            <input {...getInputProps()} />
                             <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
                             <p className="text-sm text-muted-foreground">
-                                Click to upload files
+                                {isDragActive ? 'Drop the files here...' : 'Drag & drop files here, or click to select'}
                             </p>
                             <p className="text-xs text-muted-foreground mt-1">
-                                Support multiple files (images, PDFs, documents)
+                                Support multiple files (images, PDFs, documents). Max 10MB per file.
                             </p>
                         </div>
-                        <input
-                            ref={fileInputRef}
-                            type="file"
-                            multiple
-                            onChange={handleFileChange}
-                            className="hidden"
-                            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
-                        />
                     </div>
 
                     {/* File Preview */}

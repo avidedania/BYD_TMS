@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { 
     CheckSquare, 
@@ -27,15 +27,37 @@ const baseNavigation = [
 export function ContributorSidebar() {
     const pathname = usePathname();
     const [isMobileOpen, setIsMobileOpen] = useState(false);
-    const { canAssignWork } = useAuth();
+    const { user, canAssignWork } = useAuth();
+    const [hasAssignments, setHasAssignments] = useState<boolean | null>(null);
+
+    // Contributors see "Team Work" only if they have at least one assignment
+    useEffect(() => {
+        if (!user || canAssignWork) {
+            setHasAssignments(true);
+            return;
+        }
+        let cancelled = false;
+        fetch("/api/job-process-assignments?limit=1", { credentials: "include" })
+            .then((res) => res.json())
+            .then((data) => {
+                if (!cancelled) setHasAssignments(data.success && (data.data?.length ?? 0) > 0);
+            })
+            .catch(() => {
+                if (!cancelled) setHasAssignments(false);
+            });
+        return () => { cancelled = true; };
+    }, [user, canAssignWork]);
 
     const navigation = useMemo(() => {
-        if (!canAssignWork) return baseNavigation;
-        return [
-            ...baseNavigation,
-            { name: "Jobs & Assignments", href: "/contributor_dashboard/jobs-and-assignments", icon: UserCog },
-        ];
-    }, [canAssignWork]);
+        let nav = baseNavigation;
+        if (hasAssignments === false) {
+            nav = nav.filter((item) => item.name !== "Team Work");
+        }
+        if (canAssignWork) {
+            nav = [...nav, { name: "Jobs & Assignments", href: "/contributor_dashboard/jobs-and-assignments", icon: UserCog }];
+        }
+        return nav;
+    }, [canAssignWork, hasAssignments]);
 
     return (
         <>

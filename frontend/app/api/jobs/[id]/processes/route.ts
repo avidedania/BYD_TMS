@@ -16,6 +16,7 @@ export async function GET(
                 id,
                 status,
                 created_at,
+                sequence_number,
                 process_lookup_id,
                 processes:process_lookup_id (
                     id,
@@ -25,7 +26,7 @@ export async function GET(
                 )
             `)
             .eq('job_id', id)
-            .order('processes(sequence_number)', { ascending: true })
+            .order('sequence_number', { ascending: true })
 
         if (error) throw error
 
