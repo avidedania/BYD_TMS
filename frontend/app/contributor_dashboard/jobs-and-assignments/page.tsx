@@ -45,6 +45,7 @@ import {
     User,
 } from "lucide-react";
 import { AddEditJobDialog } from "@/components/jobs/AddEditJobDialog";
+import { CreateJobStepperDialog } from "@/components/jobs/CreateJobStepperDialog";
 import { JobDetailsDialog } from "@/components/jobs/JobDetailsDialog";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { CommentSection } from "@/components/comments/CommentSection";
@@ -681,7 +682,12 @@ export default function JobsAndAssignmentsPage() {
                         </CardContent>
                     </Card>
 
-                    <AddEditJobDialog open={isAddJobOpen} onClose={() => setIsAddJobOpen(false)} onSuccess={fetchJobs} />
+                    <CreateJobStepperDialog
+                        open={isAddJobOpen}
+                        onClose={() => setIsAddJobOpen(false)}
+                        onSuccess={fetchJobs}
+                        variant="dialog"
+                    />
                     <AddEditJobDialog
                         open={isEditJobOpen}
                         onClose={() => {

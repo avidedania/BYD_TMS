@@ -710,10 +710,10 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
                                         <p className="text-sm text-muted-foreground mt-1">
                                             {currentClient?.company_name} — {jobFormData.job_name || "—"}
                                         </p>
-                                        <p className="text-xs text-muted-foreground mt-2">
-                                            For each process below, set priority, dates, notes, and assign contributors. You can skip and assign later from Assigned Processes.
-                                        </p>
-                                    </div>
+                                            <p className="text-xs text-muted-foreground mt-2">
+                                                For each process below, set priority, dates, notes, and assign contributors. You can skip and assign later from Assigned Processes.
+                                            </p>
+                                        </div>
 
                                     {loadingJobProcesses ? (
                                         <div className="flex flex-col items-center justify-center py-16 gap-3">
