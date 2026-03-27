@@ -45,6 +45,7 @@ import {
     User,
 } from "lucide-react";
 import { AddEditJobDialog } from "@/components/jobs/AddEditJobDialog";
+import { CreateJobStepperDialog } from "@/components/jobs/CreateJobStepperDialog";
 import { JobDetailsDialog } from "@/components/jobs/JobDetailsDialog";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { CommentSection } from "@/components/comments/CommentSection";
@@ -557,7 +558,7 @@ export default function JobsAndAssignmentsPage() {
                                     />
                                 </div>
                                 <Select value={jobStatusFilter} onValueChange={setJobStatusFilter}>
-                                    <SelectTrigger className="w-[140px]">
+                                    <SelectTrigger className="w-full sm:w-[140px]">
                                         <SelectValue placeholder="Status" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -569,7 +570,7 @@ export default function JobsAndAssignmentsPage() {
                                     </SelectContent>
                                 </Select>
                                 <Select value={jobPriorityFilter} onValueChange={setJobPriorityFilter}>
-                                    <SelectTrigger className="w-[140px]">
+                                    <SelectTrigger className="w-full sm:w-[140px]">
                                         <SelectValue placeholder="Priority" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -681,7 +682,12 @@ export default function JobsAndAssignmentsPage() {
                         </CardContent>
                     </Card>
 
-                    <AddEditJobDialog open={isAddJobOpen} onClose={() => setIsAddJobOpen(false)} onSuccess={fetchJobs} />
+                    <CreateJobStepperDialog
+                        open={isAddJobOpen}
+                        onClose={() => setIsAddJobOpen(false)}
+                        onSuccess={fetchJobs}
+                        variant="dialog"
+                    />
                     <AddEditJobDialog
                         open={isEditJobOpen}
                         onClose={() => {
@@ -731,7 +737,7 @@ export default function JobsAndAssignmentsPage() {
                         </CardHeader>
                         <CardContent>
                             <div className="flex flex-wrap items-end gap-2 mb-4">
-                                <div className="relative min-w-[140px]">
+                                <div className="relative min-w-[140px] w-full sm:w-auto">
                                     <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
                                     <Input
                                         placeholder="Search..."
@@ -741,7 +747,7 @@ export default function JobsAndAssignmentsPage() {
                                     />
                                 </div>
                                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                                    <SelectTrigger className="w-[120px] h-8 text-sm">
+                                    <SelectTrigger className="w-full sm:w-[120px] h-8 text-sm">
                                         <SelectValue placeholder="Status" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -753,7 +759,7 @@ export default function JobsAndAssignmentsPage() {
                                     </SelectContent>
                                 </Select>
                                 <Select value={contributorFilter} onValueChange={setContributorFilter}>
-                                    <SelectTrigger className="w-[140px] h-8 text-sm">
+                                    <SelectTrigger className="w-full sm:w-[140px] h-8 text-sm">
                                         <SelectValue placeholder="Contributor" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -764,7 +770,7 @@ export default function JobsAndAssignmentsPage() {
                                     </SelectContent>
                                 </Select>
                                 <Select value={clientFilter} onValueChange={(v) => { setClientFilter(v); setJobFilter("all"); }}>
-                                    <SelectTrigger className="w-[140px] h-8 text-sm">
+                                    <SelectTrigger className="w-full sm:w-[140px] h-8 text-sm">
                                         <SelectValue placeholder="Client" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -775,7 +781,7 @@ export default function JobsAndAssignmentsPage() {
                                     </SelectContent>
                                 </Select>
                                 <Select value={jobFilter} onValueChange={setJobFilter}>
-                                    <SelectTrigger className="w-[180px] h-8 text-sm">
+                                    <SelectTrigger className="w-full sm:w-[180px] h-8 text-sm">
                                         <SelectValue placeholder="Job" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -789,7 +795,7 @@ export default function JobsAndAssignmentsPage() {
                                 </Select>
                                 <Input
                                     placeholder="Job #"
-                                    className="w-[120px] h-8 text-sm font-mono"
+                                    className="w-full sm:w-[120px] h-8 text-sm font-mono"
                                     value={jobNumberFilter}
                                     onChange={(e) => setJobNumberFilter(e.target.value)}
                                 />

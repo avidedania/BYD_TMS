@@ -22,9 +22,20 @@ interface AuthContextType {
     isAuthenticated: boolean;
     /** True if user can assign contributors to processes (admin or employee with can_assign_jobs). */
     canAssignWork: boolean;
+    isImpersonating: boolean;
+    impersonateAsContributor: (contributor: {
+        id: string;
+        email: string;
+        full_name: string;
+        department?: string;
+        can_assign_jobs?: boolean;
+    }) => void;
+    restoreAdminFromImpersonation: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const IMPERSONATION_ADMIN_KEY = 'impersonation_admin_user';
+const ALLOWED_ADMIN_EMAIL = 'admin@jbtm.com';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
@@ -95,6 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(null);
         localStorage.removeItem('user');
         localStorage.removeItem('employee_id');
+        localStorage.removeItem(IMPERSONATION_ADMIN_KEY);
         router.push('/login');
     };
 
@@ -107,6 +119,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     const canAssignWork = user?.role === 'admin' || user?.can_assign_jobs === true;
+    const isImpersonating = typeof window !== 'undefined' && !!localStorage.getItem(IMPERSONATION_ADMIN_KEY);
+
+    const impersonateAsContributor = (contributor: {
+        id: string;
+        email: string;
+        full_name: string;
+        department?: string;
+        can_assign_jobs?: boolean;
+    }) => {
+        if (!user || user.role !== 'admin' || user.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL) {
+            throw new Error('Only admin@jbtm.com can use switch mode.');
+        }
+        localStorage.setItem(IMPERSONATION_ADMIN_KEY, JSON.stringify(user));
+        const contributorUser: User = {
+            id: contributor.id,
+            email: contributor.email,
+            full_name: contributor.full_name,
+            role: 'contributor',
+            department: contributor.department,
+            can_assign_jobs: contributor.can_assign_jobs ?? false,
+        };
+        setUser(contributorUser);
+        localStorage.setItem('user', JSON.stringify(contributorUser));
+        localStorage.setItem('employee_id', contributor.id);
+        router.push('/contributor_dashboard');
+    };
+
+    const restoreAdminFromImpersonation = () => {
+        const raw = localStorage.getItem(IMPERSONATION_ADMIN_KEY);
+        if (!raw) return;
+        try {
+            const adminUser: User = JSON.parse(raw);
+            setUser(adminUser);
+            localStorage.setItem('user', JSON.stringify(adminUser));
+            localStorage.removeItem('employee_id');
+            localStorage.removeItem(IMPERSONATION_ADMIN_KEY);
+            router.push('/admin_dashboard');
+        } catch {
+            localStorage.removeItem(IMPERSONATION_ADMIN_KEY);
+        }
+    };
 
     const value: AuthContextType = {
         user,
@@ -116,6 +169,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         updateUser,
         isAuthenticated: !!user,
         canAssignWork: !!canAssignWork,
+        isImpersonating: !!isImpersonating,
+        impersonateAsContributor,
+        restoreAdminFromImpersonation,
     };
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

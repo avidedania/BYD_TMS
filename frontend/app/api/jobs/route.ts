@@ -321,10 +321,11 @@ export async function POST(request: Request) {
         const yyyy = String(now.getFullYear())
         const monthYearSuffix = `${mm}-${yyyy}`
 
-        // Find existing jobs for this month-year to determine next sequence number
+        // Find existing jobs for this client + month-year to determine next sequence number
         const { data: existingJobs, error: countError } = await supabase
             .from('jobs')
             .select('job_number')
+            .eq('client_id', jobData.client_id)
             .like('job_number', `%-${monthYearSuffix}`)
 
         let sequence = 1

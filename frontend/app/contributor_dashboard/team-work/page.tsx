@@ -148,14 +148,6 @@ export default function TeamWorkPage() {
         }
         setLoading(true);
         try {
-            const assignRes = await fetch('/api/job-process-assignments?limit=1', { credentials: 'include' });
-            const assignData = await assignRes.json();
-            const hasAssignments = assignData.success && (assignData.data?.length ?? 0) > 0;
-            if (!hasAssignments) {
-                router.replace('/contributor_dashboard');
-                setLoading(false);
-                return;
-            }
             const res = await fetch('/api/jobs?include_processes=true&include_assignments=true', { credentials: 'include' });
             const data = await res.json();
             if (!data.success) {
@@ -171,6 +163,9 @@ export default function TeamWorkPage() {
                 )
             );
             setJobs(filtered);
+            if (filtered.length === 0) {
+                router.replace('/contributor_dashboard');
+            }
         } catch (error) {
             console.error('Error fetching jobs:', error);
             setJobs([]);
@@ -358,7 +353,7 @@ export default function TeamWorkPage() {
     };
 
     return (
-        <div className="p-6 space-y-6">
+        <div className="p-4 sm:p-6 space-y-6">
             {/* Header */}
             <div>
                 <h1 className="text-2xl font-bold flex items-center gap-2">
@@ -420,14 +415,14 @@ export default function TeamWorkPage() {
                                     onClick={() => setSelectedJob(job)}
                                     className="p-4 border rounded-lg hover:bg-muted/50 cursor-pointer transition-colors"
                                 >
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-4">
+                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                        <div className="flex items-center gap-4 min-w-0">
                                             <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
                                                 <Briefcase className="h-6 w-6 text-primary" />
                                             </div>
-                                            <div>
-                                                <h3 className="font-semibold">{job.job_name}</h3>
-                                                <div className="flex items-center gap-3 text-sm text-muted-foreground mt-0.5">
+                                            <div className="min-w-0">
+                                                <h3 className="font-semibold truncate">{job.job_name}</h3>
+                                                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground mt-0.5">
                                                     <span className="flex items-center gap-1">
                                                         <Building2 className="h-3.5 w-3.5" />
                                                         {job.client?.company_name || 'No client'}
@@ -438,7 +433,7 @@ export default function TeamWorkPage() {
                                                 </div>
                                             </div>
                                         </div>
-                                        <div className="flex items-center gap-6">
+                                        <div className="flex items-center justify-between sm:justify-end gap-4">
                                             <div className="text-right">
                                                 <p className="text-sm font-medium">{processCount} process{processCount !== 1 ? 'es' : ''}</p>
                                                 <p className="text-xs text-muted-foreground">{contributorCount} contributor{contributorCount !== 1 ? 's' : ''}</p>
@@ -505,7 +500,7 @@ export default function TeamWorkPage() {
                                                     </h3>
                                                     
                                                     {/* Assigned Contributors */}
-                                                    <div className="flex items-center gap-2 mt-2">
+                                                                <div className="flex items-center gap-2 mt-2 min-w-0">
                                                         {assignments.length > 0 ? (
                                                             <div className="flex items-center gap-2">
                                                                 <div className="flex -space-x-2">
@@ -517,7 +512,7 @@ export default function TeamWorkPage() {
                                                                         </Avatar>
                                                                     ))}
                                                                 </div>
-                                                                <span className="text-sm text-muted-foreground">
+                                                                <span className="text-sm text-muted-foreground truncate max-w-[220px] sm:max-w-none">
                                                                     {assignments.map(a => a.contributor?.full_name).filter(Boolean).join(', ')}
                                                                 </span>
                                                             </div>
@@ -556,7 +551,7 @@ export default function TeamWorkPage() {
 
             {/* Process Details Dialog (Read-Only) */}
             <Dialog open={detailsDialogOpen} onOpenChange={setDetailsDialogOpen}>
-                <DialogContent className="max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
+                <DialogContent className="w-[95vw] max-w-3xl max-h-[85vh] overflow-hidden flex flex-col">
                     <DialogHeader className="pb-2">
                         <div className="flex items-center gap-2">
                             <Eye className="h-5 w-5 text-muted-foreground" />
@@ -571,7 +566,7 @@ export default function TeamWorkPage() {
                     </DialogHeader>
 
                     <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-                        <TabsList className="grid w-full grid-cols-4">
+                        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto">
                             <TabsTrigger value="details">Details</TabsTrigger>
                             <TabsTrigger value="comments" className="gap-1">
                                 <MessageSquare className="h-3.5 w-3.5" />
@@ -624,7 +619,7 @@ export default function TeamWorkPage() {
                                         <Separator />
 
                                         {/* Info Grid */}
-                                        <div className="grid grid-cols-2 gap-4">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             <div className="p-3 border rounded-lg">
                                                 <div className="flex items-center gap-2 text-muted-foreground mb-1">
                                                     <Calendar className="h-4 w-4" />

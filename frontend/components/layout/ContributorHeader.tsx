@@ -5,6 +5,8 @@ import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { UserNav } from "@/components/layout/UserNav";
 import { BackButton } from "@/components/layout/BackButton";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface ContributorHeaderProps {
     title?: string;
@@ -14,6 +16,7 @@ interface ContributorHeaderProps {
 
 export function ContributorHeader({ title, description, children }: ContributorHeaderProps) {
     const pathname = usePathname();
+    const { isImpersonating, restoreAdminFromImpersonation } = useAuth();
 
     // Simple breadcrumb logic or title generation
     const getPageTitle = () => {
@@ -47,6 +50,11 @@ export function ContributorHeader({ title, description, children }: ContributorH
             {/* Right side - Actions */}
             <div className="flex items-center gap-3 ml-auto">
                 {children}
+                {isImpersonating && (
+                    <Button variant="secondary" size="sm" onClick={restoreAdminFromImpersonation}>
+                        Back to Admin
+                    </Button>
+                )}
                 <ThemeToggle />
                 <NotificationBell />
                 <UserNav />

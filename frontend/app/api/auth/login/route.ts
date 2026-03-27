@@ -16,6 +16,15 @@ export async function POST(request: NextRequest) {
         const { email: rawEmail, role, password } = loginSchema.parse(body);
         const email = rawEmail.toLowerCase();
 
+        // Temporary rule: only a single hard-coded admin can log in as admin.
+        // Other users must use contributor/client roles even if an admin record exists.
+        if (role === 'admin' && email !== 'admin@jbtm.com') {
+            return NextResponse.json(
+                { success: false, error: 'Only admin@jbtm.com can log in as admin right now.' },
+                { status: 403 }
+            );
+        }
+
         // Rate limit: 5 attempts per 15 min per email:role
         const identifier = `${email}:${role}`;
         const rateLimited = await isLoginRateLimited(identifier);
