@@ -50,6 +50,7 @@ import { StopTimerDialog } from "@/components/processes/StopTimerDialog";
 import { SubmitProcessDialog } from "@/components/processes/SubmitProcessDialog";
 import { useJobProcessesRealtime, useCommentsRealtime, useTimeEntriesRealtime } from "@/hooks/use-realtime-subscription";
 import { getJobProcessDisplayName } from "@/lib/process-display";
+import { ProcessAttachmentsTrigger } from "@/components/processes/ProcessAttachmentsTrigger";
 // ActiveProcessTabs is now handled at the layout level
 
 interface Assignment {
@@ -61,6 +62,8 @@ interface Assignment {
     description?: string;
     start_date?: string;
     end_date?: string;
+    created_at?: string;
+    updated_at?: string;
     assigned_by_name?: string;
     assigned_by_role?: 'admin' | 'contributor';
 }
@@ -68,6 +71,9 @@ interface Assignment {
 interface ProcessItem {
     id: string;
     job_id: string;
+    /** Present when loaded with include_attachment_summary=true */
+    has_attachments?: boolean;
+    attachment_count?: number;
     status: string;
     due_date?: string;
     start_date?: string;
@@ -255,7 +261,9 @@ export default function AssignedProcessesPage() {
     const fetchProcesses = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`/api/job-processes?contributor_id=${user?.id}`);
+            const res = await fetch(
+                `/api/job-processes?contributor_id=${user?.id}&include_attachment_summary=true`
+            );
             const data = await res.json();
             
             if (data.success) {
@@ -627,6 +635,30 @@ export default function AssignedProcessesPage() {
         return matchesSearch && matchesStatus && matchesPriority && matchesJob && matchesOverdue;
     });
 
+    const assignmentTimestampMs = (iso?: string) => {
+        if (!iso) return 0;
+        const t = new Date(iso).getTime();
+        return Number.isNaN(t) ? 0 : t;
+    };
+
+    const displayOrderedProcesses = [...filteredProcesses].sort((a, b) => {
+        const aA = getMyAssignment(a);
+        const bA = getMyAssignment(b);
+        const aDone = (aA?.status || 'pending') === 'completed';
+        const bDone = (bA?.status || 'pending') === 'completed';
+        if (aDone !== bDone) return aDone ? 1 : -1;
+        if (!aDone) {
+            const tb = assignmentTimestampMs(bA?.created_at);
+            const ta = assignmentTimestampMs(aA?.created_at);
+            if (tb !== ta) return tb - ta;
+            return b.id.localeCompare(a.id);
+        }
+        const tb = assignmentTimestampMs(bA?.updated_at || bA?.created_at);
+        const ta = assignmentTimestampMs(aA?.updated_at || aA?.created_at);
+        if (tb !== ta) return tb - ta;
+        return b.id.localeCompare(a.id);
+    });
+
     const selectedAssignment = selectedProcess ? getMyAssignment(selectedProcess) : null;
 
     return (
@@ -695,14 +727,14 @@ export default function AssignedProcessesPage() {
                         <div className="flex items-center justify-center py-12">
                             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                         </div>
-                    ) : filteredProcesses.length === 0 ? (
+                    ) : displayOrderedProcesses.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
                             <FileText className="h-10 w-10 text-muted-foreground/30 mb-3" />
                             <p className="text-sm text-muted-foreground">No processes found</p>
                         </div>
                     ) : (
                         <div className="p-2">
-                            {filteredProcesses.map((process) => {
+                            {displayOrderedProcesses.map((process) => {
                                 const myAssignment = getMyAssignment(process);
                                 const isSelected = selectedProcess?.id === process.id;
                                 const hasActiveTimer = activeTimers.some(t => 
@@ -736,9 +768,16 @@ export default function AssignedProcessesPage() {
                                                 <p className="font-medium text-sm truncate">
                                                     {getJobProcessDisplayName(process.process?.name ?? 'Process', { isRevision: process.is_revision, revisionNumber: process.revision_number })}
                                                 </p>
-                                                <p className="text-xs text-muted-foreground truncate mt-0.5">
-                                                    {process.job?.client?.company_name}
-                                                </p>
+                                                <div className="mt-0.5 space-y-0.5">
+                                                    {process.job?.job_number ? (
+                                                        <p className="text-xs font-mono text-muted-foreground truncate">
+                                                            {process.job.job_number}
+                                                        </p>
+                                                    ) : null}
+                                                    <p className="text-xs text-muted-foreground truncate">
+                                                        {process.job?.job_name || '—'}
+                                                    </p>
+                                                </div>
                                             </div>
                                             {hasActiveTimer && (
                                                 <Badge variant="destructive" className="text-xs px-1.5 py-0">
@@ -746,7 +785,12 @@ export default function AssignedProcessesPage() {
                                                     Active
                                                 </Badge>
                                             )}
-                                            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                                            <ProcessAttachmentsTrigger
+                                                jobProcessId={process.id}
+                                                hasAttachments={Boolean(process.has_attachments)}
+                                                attachmentCount={process.attachment_count}
+                                            />
+                                            <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                                         </div>
                                     </div>
                                 );
@@ -757,7 +801,7 @@ export default function AssignedProcessesPage() {
 
                 {/* Process Count */}
                 <div className="p-3 border-t text-xs text-muted-foreground text-center">
-                    {filteredProcesses.length} process{filteredProcesses.length !== 1 ? 'es' : ''}
+                    {displayOrderedProcesses.length} process{displayOrderedProcesses.length !== 1 ? 'es' : ''}
                 </div>
             </div>
 

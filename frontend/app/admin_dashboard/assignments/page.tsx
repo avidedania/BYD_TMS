@@ -686,9 +686,9 @@ export default function AssignProcessPage() {
     }
 
     return (
-        <div className="p-4 sm:p-6 lg:p-8 space-y-4">
+        <div className="min-w-0 space-y-4 p-4 sm:p-6 lg:p-8">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
+                <div className="min-w-0">
                     <h1 className="text-xl sm:text-2xl font-bold">Assigned Processes</h1>
                     <p className="text-sm text-muted-foreground">Manage process assignments to contributors</p>
                     <p className="text-xs text-muted-foreground mt-0.5">
@@ -813,19 +813,19 @@ export default function AssignProcessPage() {
                             </div>
                         </div>
                     ) : (
-                        <div className="overflow-x-auto rounded-md border">
-                            <Table className="min-w-[800px]">
+                        <div className="min-w-0 overflow-x-auto rounded-md border">
+                            <Table className="w-full min-w-0 table-fixed">
                                 <TableHeader>
                                     <TableRow className="text-xs">
-                                        <TableHead className="py-2 px-3 whitespace-nowrap">Contributor</TableHead>
-                                        <TableHead className="py-2 px-3 whitespace-nowrap">Job #</TableHead>
-                                        <TableHead className="py-2 px-3 whitespace-nowrap">Client / Job</TableHead>
-                                        <TableHead className="py-2 px-3 whitespace-nowrap">Process</TableHead>
-                                        <TableHead className="py-2 px-3 whitespace-nowrap text-center">Priority</TableHead>
-                                        <TableHead className="py-2 px-3 whitespace-nowrap text-center">Status</TableHead>
-                                        <TableHead className="py-2 px-3 whitespace-nowrap text-center">Progress</TableHead>
-                                        <TableHead className="py-2 px-3 whitespace-nowrap text-center">Dates</TableHead>
-                                        <TableHead className="py-2 px-3 text-right whitespace-nowrap">Actions</TableHead>
+                                        <TableHead className="w-[12%] min-w-0 px-2 py-2 whitespace-nowrap">Contributor</TableHead>
+                                        <TableHead className="w-[8%] min-w-0 px-2 py-2 whitespace-nowrap">Job #</TableHead>
+                                        <TableHead className="w-[18%] min-w-0 px-2 py-2 whitespace-nowrap">Client / Job</TableHead>
+                                        <TableHead className="w-[14%] min-w-0 px-2 py-2 whitespace-nowrap">Process</TableHead>
+                                        <TableHead className="w-[7%] min-w-0 px-1 py-2 text-center whitespace-nowrap">Priority</TableHead>
+                                        <TableHead className="w-[9%] min-w-0 px-1 py-2 text-center whitespace-nowrap">Status</TableHead>
+                                        <TableHead className="w-[12%] min-w-0 px-1 py-2 text-center whitespace-nowrap">Progress</TableHead>
+                                        <TableHead className="w-[10%] min-w-0 px-1 py-2 text-center whitespace-nowrap">Dates</TableHead>
+                                        <TableHead className="w-[10%] min-w-0 px-1 py-2 text-right whitespace-nowrap">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -835,8 +835,8 @@ export default function AssignProcessPage() {
                                             className="cursor-pointer hover:bg-muted/50 text-sm"
                                             onClick={() => handleRowClick(assignment)}
                                         >
-                                            <TableCell className="py-2 px-3 font-medium whitespace-nowrap">
-                                                {assignment.contributor?.full_name || '-'}
+                                            <TableCell className="max-w-0 py-2 px-2 font-medium" title={assignment.contributor?.full_name || undefined}>
+                                                <span className="block truncate">{assignment.contributor?.full_name || "-"}</span>
                                             </TableCell>
                                             <TableCell className="py-2 px-3 font-mono text-xs whitespace-nowrap text-muted-foreground">
                                                 {assignment.job_process?.job?.job_number || '-'}

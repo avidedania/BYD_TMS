@@ -65,6 +65,8 @@ interface Job {
     created_at?: string;
     client_id: string;
     completion_percent?: number | null;
+    cta?: string | null;
+    mandates?: string | null;
 }
 
 interface Client {
@@ -514,9 +516,9 @@ export default function JobsAndAssignmentsPage() {
     }
 
     return (
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
+                <div className="min-w-0">
                     <h1 className="text-xl sm:text-2xl font-bold">Jobs & Assignments</h1>
                     <p className="text-sm text-muted-foreground">Create and edit jobs, and assign processes to contributors.</p>
                 </div>
@@ -595,18 +597,18 @@ export default function JobsAndAssignmentsPage() {
                                     </Button>
                                 </div>
                             ) : (
-                                <div className="rounded-md border overflow-x-auto">
-                                    <Table>
+                                <div className="min-w-0 overflow-x-auto rounded-md border">
+                                    <Table className="w-full min-w-0 table-fixed">
                                         <TableHeader>
                                             <TableRow>
-                                                <TableHead>Job Number</TableHead>
-                                                <TableHead>Job Name</TableHead>
-                                                <TableHead>Client</TableHead>
-                                                <TableHead>Status</TableHead>
-                                                <TableHead>Priority</TableHead>
-                                                <TableHead>% Done</TableHead>
-                                                <TableHead>Start / End</TableHead>
-                                                <TableHead className="text-right">Actions</TableHead>
+                                                <TableHead className="w-[10%] min-w-0 px-2 py-3 text-left">Job Number</TableHead>
+                                                <TableHead className="w-[20%] min-w-0 px-2 py-3 text-left">Job Name</TableHead>
+                                                <TableHead className="w-[17%] min-w-0 px-2 py-3 text-left">Client</TableHead>
+                                                <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">Status</TableHead>
+                                                <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">Priority</TableHead>
+                                                <TableHead className="w-[11%] min-w-0 px-1 py-3 text-left">% Done</TableHead>
+                                                <TableHead className="w-[18%] min-w-0 px-1 py-3 text-left">Start / End</TableHead>
+                                                <TableHead className="w-[8%] min-w-0 px-1 py-3 text-right">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -619,36 +621,40 @@ export default function JobsAndAssignmentsPage() {
                                                         setIsJobDetailsOpen(true);
                                                     }}
                                                 >
-                                                    <TableCell className="font-mono text-sm">{job.job_number || "-"}</TableCell>
-                                                    <TableCell className="font-medium">{job.job_name}</TableCell>
-                                                    <TableCell>{job.client?.company_name || "-"}</TableCell>
-                                                    <TableCell>
-                                                        <Badge variant={jobStatusColors[job.status] as any}>{job.status.replace("_", " ")}</Badge>
+                                                    <TableCell className="px-2 py-2 align-middle font-mono text-xs sm:text-sm whitespace-nowrap">{job.job_number || "-"}</TableCell>
+                                                    <TableCell className="max-w-0 px-2 py-2 align-middle font-medium" title={job.job_name}>
+                                                        <span className="line-clamp-2 break-words sm:truncate sm:whitespace-nowrap">{job.job_name}</span>
                                                     </TableCell>
-                                                    <TableCell>
+                                                    <TableCell className="max-w-0 px-2 py-2 align-middle" title={job.client?.company_name}>
+                                                        <span className="line-clamp-2 break-words text-sm sm:truncate sm:whitespace-nowrap">{job.client?.company_name || "-"}</span>
+                                                    </TableCell>
+                                                    <TableCell className="px-1 py-2 align-middle">
+                                                        <Badge variant={jobStatusColors[job.status] as any} className="max-w-full truncate text-[10px] capitalize sm:text-xs">{job.status.replace("_", " ")}</Badge>
+                                                    </TableCell>
+                                                    <TableCell className="px-1 py-2 align-middle">
                                                         {job.priority ? (
-                                                            <Badge variant={jobPriorityColors[job.priority] as any}>
+                                                            <Badge variant={jobPriorityColors[job.priority] as any} className="max-w-full truncate text-[10px] sm:text-xs">
                                                                 {job.priority.charAt(0).toUpperCase() + job.priority.slice(1)}
                                                             </Badge>
                                                         ) : (
                                                             <span className="text-muted-foreground">-</span>
                                                         )}
                                                     </TableCell>
-                                                    <TableCell>
+                                                    <TableCell className="px-1 py-2 align-middle">
                                                         {job.completion_percent != null ? (
-                                                            <div className="flex items-center gap-2 min-w-[100px]">
-                                                                <Progress value={job.completion_percent} className="h-2 w-14 flex-shrink-0" />
-                                                                <span className="text-sm tabular-nums">{job.completion_percent}%</span>
+                                                            <div className="flex min-w-0 items-center gap-1">
+                                                                <Progress value={job.completion_percent} className="h-2 w-8 flex-shrink-0 sm:w-12" />
+                                                                <span className="text-xs tabular-nums sm:text-sm">{job.completion_percent}%</span>
                                                             </div>
                                                         ) : (
                                                             <span className="text-muted-foreground">-</span>
                                                         )}
                                                     </TableCell>
-                                                    <TableCell className="text-sm text-muted-foreground">
+                                                    <TableCell className="px-1 py-2 align-middle text-xs text-muted-foreground whitespace-nowrap sm:text-sm">
                                                         {job.start_date ? new Date(job.start_date).toLocaleDateString() : "-"} / {job.end_date ? new Date(job.end_date).toLocaleDateString() : "-"}
                                                     </TableCell>
-                                                    <TableCell className="text-right">
-                                                        <div className="flex justify-end gap-2">
+                                                    <TableCell className="px-1 py-2 text-right align-middle">
+                                                        <div className="flex justify-end gap-0.5 sm:gap-2">
                                                             <Button
                                                                 variant="ghost"
                                                                 size="icon"
@@ -821,19 +827,19 @@ export default function JobsAndAssignmentsPage() {
                                     )}
                                 </div>
                             ) : (
-                                <div className="overflow-x-auto rounded-md border">
-                                    <Table className="min-w-[800px]">
+                                <div className="min-w-0 overflow-x-auto rounded-md border">
+                                    <Table className="w-full min-w-0 table-fixed">
                                         <TableHeader>
                                             <TableRow className="text-xs">
-                                                <TableHead className="py-2 px-3">Contributor</TableHead>
-                                                <TableHead className="py-2 px-3">Job #</TableHead>
-                                                <TableHead className="py-2 px-3">Client / Job</TableHead>
-                                                <TableHead className="py-2 px-3">Process</TableHead>
-                                                <TableHead className="py-2 px-3 text-center">Priority</TableHead>
-                                                <TableHead className="py-2 px-3 text-center">Status</TableHead>
-                                                <TableHead className="py-2 px-3 text-center">Progress</TableHead>
-                                                <TableHead className="py-2 px-3 text-center">Dates</TableHead>
-                                                <TableHead className="py-2 px-3 text-right">Actions</TableHead>
+                                                <TableHead className="w-[12%] min-w-0 px-2 py-2">Contributor</TableHead>
+                                                <TableHead className="w-[8%] min-w-0 px-2 py-2">Job #</TableHead>
+                                                <TableHead className="w-[18%] min-w-0 px-2 py-2">Client / Job</TableHead>
+                                                <TableHead className="w-[14%] min-w-0 px-2 py-2">Process</TableHead>
+                                                <TableHead className="w-[7%] min-w-0 px-1 py-2 text-center">Priority</TableHead>
+                                                <TableHead className="w-[9%] min-w-0 px-1 py-2 text-center">Status</TableHead>
+                                                <TableHead className="w-[12%] min-w-0 px-1 py-2 text-center">Progress</TableHead>
+                                                <TableHead className="w-[10%] min-w-0 px-1 py-2 text-center">Dates</TableHead>
+                                                <TableHead className="w-[10%] min-w-0 px-1 py-2 text-right">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -843,7 +849,9 @@ export default function JobsAndAssignmentsPage() {
                                                     className="cursor-pointer hover:bg-muted/50 text-sm"
                                                     onClick={() => handleRowClick(assignment)}
                                                 >
-                                                    <TableCell className="py-2 px-3 font-medium">{assignment.contributor?.full_name || "-"}</TableCell>
+                                                    <TableCell className="max-w-0 py-2 px-2 font-medium" title={assignment.contributor?.full_name || undefined}>
+                                                        <span className="block truncate">{assignment.contributor?.full_name || "-"}</span>
+                                                    </TableCell>
                                                     <TableCell className="py-2 px-3 font-mono text-xs text-muted-foreground">{assignment.job_process?.job?.job_number || "-"}</TableCell>
                                                     <TableCell className="py-2 px-3">
                                                         <div className="flex flex-col">

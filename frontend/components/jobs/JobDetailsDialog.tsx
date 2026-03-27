@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Building2, User, Calendar, Clock, FileText, Briefcase, CheckCircle, XCircle, MessageSquare } from "lucide-react";
+import { Building2, User, Calendar, Clock, FileText, Briefcase, CheckCircle, XCircle, MessageSquare, ScrollText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
@@ -216,6 +216,36 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
                                     </div>
                                     <p className="text-sm text-muted-foreground whitespace-pre-wrap">
                                         {displayJob.description}
+                                    </p>
+                                </div>
+                                <Separator />
+                            </>
+                        )}
+
+                        {displayJob.cta?.trim() && (
+                            <>
+                                <div>
+                                    <div className="flex items-center gap-2 mb-2">
+                                        <MessageSquare className="h-4 w-4 text-muted-foreground" />
+                                        <p className="text-sm font-medium">CTA</p>
+                                    </div>
+                                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                                        {displayJob.cta.trim()}
+                                    </p>
+                                </div>
+                                <Separator />
+                            </>
+                        )}
+
+                        {displayJob.mandates?.trim() && (
+                            <>
+                                <div>
+                                    <div className="flex items-center gap-2 mb-2">
+                                        <ScrollText className="h-4 w-4 text-muted-foreground" />
+                                        <p className="text-sm font-medium">Mandates</p>
+                                    </div>
+                                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                                        {displayJob.mandates.trim()}
                                     </p>
                                 </div>
                                 <Separator />

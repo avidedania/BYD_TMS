@@ -29,6 +29,8 @@ interface Job {
     created_at: string;
     client_id: string;
     completion_percent?: number | null;
+    cta?: string | null;
+    mandates?: string | null;
 }
 
 const statusColors: Record<string, string> = {
@@ -117,13 +119,13 @@ export default function JobsPage() {
     };
 
     return (
-        <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+        <div className="min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
+                <div className="min-w-0">
                     <h1 className="text-2xl sm:text-3xl font-bold">Jobs</h1>
                     <p className="text-muted-foreground">Manage jobs and projects</p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 sm:justify-end">
                     <Button variant="outline" asChild>
                         <Link href="/admin_dashboard/assignments">
                             <UserPlus className="mr-2 h-4 w-4" />
@@ -212,19 +214,19 @@ export default function JobsPage() {
                             </Button>
                         </div>
                     ) : (
-                        <div className="rounded-md border overflow-x-auto">
-                            <Table className="min-w-[800px]">
+                        <div className="min-w-0 overflow-x-auto rounded-md border">
+                            <Table className="w-full min-w-0 table-fixed">
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Job Number</TableHead>
-                                        <TableHead>Job Name</TableHead>
-                                        <TableHead>Client</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead>Priority</TableHead>
-                                        <TableHead className="whitespace-nowrap">% Completed</TableHead>
-                                        <TableHead>Start Date</TableHead>
-                                        <TableHead>End Date</TableHead>
-                                        <TableHead className="text-right">Actions</TableHead>
+                                        <TableHead className="w-[10%] min-w-0 px-2 py-3 text-left">Job Number</TableHead>
+                                        <TableHead className="w-[20%] min-w-0 px-2 py-3 text-left">Job Name</TableHead>
+                                        <TableHead className="w-[17%] min-w-0 px-2 py-3 text-left">Client</TableHead>
+                                        <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">Status</TableHead>
+                                        <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">Priority</TableHead>
+                                        <TableHead className="w-[11%] min-w-0 px-1 py-3 text-left whitespace-nowrap">% Done</TableHead>
+                                        <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">Start</TableHead>
+                                        <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">End</TableHead>
+                                        <TableHead className="w-[10%] min-w-0 px-1 py-3 text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -237,39 +239,43 @@ export default function JobsPage() {
                                                 setIsDetailsOpen(true);
                                             }}
                                         >
-                                        <TableCell className="font-mono text-sm">
+                                        <TableCell className="px-2 py-2 align-middle font-mono text-xs sm:text-sm whitespace-nowrap">
                                             {job.job_number || "-"}
                                         </TableCell>
-                                        <TableCell className="font-medium">{job.job_name}</TableCell>
-                                            <TableCell>{job.client?.company_name || "-"}</TableCell>
-                                            <TableCell>
-                                                <Badge variant={statusColors[job.status] as any}>
+                                        <TableCell className="max-w-0 px-2 py-2 align-middle font-medium" title={job.job_name}>
+                                            <span className="line-clamp-2 break-words sm:truncate sm:whitespace-nowrap">{job.job_name}</span>
+                                        </TableCell>
+                                            <TableCell className="max-w-0 px-2 py-2 align-middle" title={job.client?.company_name}>
+                                                <span className="line-clamp-2 break-words text-sm sm:truncate sm:whitespace-nowrap">{job.client?.company_name || "-"}</span>
+                                            </TableCell>
+                                            <TableCell className="px-1 py-2 align-middle">
+                                                <Badge variant={statusColors[job.status] as any} className="max-w-full truncate text-[10px] capitalize sm:text-xs">
                                                     {job.status.replace("_", " ")}
                                                 </Badge>
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="px-1 py-2 align-middle">
                                                 {job.priority ? (
-                                                    <Badge variant={priorityColors[job.priority] as any}>
+                                                    <Badge variant={priorityColors[job.priority] as any} className="max-w-full truncate text-[10px] sm:text-xs">
                                                         {job.priority.charAt(0).toUpperCase() + job.priority.slice(1)}
                                                     </Badge>
                                                 ) : (
                                                     <span className="text-muted-foreground">-</span>
                                                 )}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="px-1 py-2 align-middle">
                                                 {job.completion_percent != null ? (
-                                                    <div className="flex items-center gap-2 min-w-[100px]">
-                                                        <Progress value={job.completion_percent} className="h-2 w-14 flex-shrink-0" />
-                                                        <span className="text-sm font-medium tabular-nums">{job.completion_percent}%</span>
+                                                    <div className="flex min-w-0 items-center gap-1">
+                                                        <Progress value={job.completion_percent} className="h-2 w-8 flex-shrink-0 sm:w-12" />
+                                                        <span className="text-xs font-medium tabular-nums sm:text-sm">{job.completion_percent}%</span>
                                                     </div>
                                                 ) : (
                                                     <span className="text-muted-foreground">-</span>
                                                 )}
                                             </TableCell>
-                                            <TableCell>{job.start_date ? new Date(job.start_date).toLocaleDateString() : "-"}</TableCell>
-                                            <TableCell>{job.end_date ? new Date(job.end_date).toLocaleDateString() : "-"}</TableCell>
-                                            <TableCell className="text-right">
-                                                <div className="flex justify-end gap-2">
+                                            <TableCell className="px-1 py-2 align-middle text-xs sm:text-sm whitespace-nowrap">{job.start_date ? new Date(job.start_date).toLocaleDateString() : "-"}</TableCell>
+                                            <TableCell className="px-1 py-2 align-middle text-xs sm:text-sm whitespace-nowrap">{job.end_date ? new Date(job.end_date).toLocaleDateString() : "-"}</TableCell>
+                                            <TableCell className="px-1 py-2 text-right align-middle">
+                                                <div className="flex justify-end gap-0.5 sm:gap-2">
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"

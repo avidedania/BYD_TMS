@@ -88,6 +88,8 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
         size: "",
         quantity: "" as string | number,
         priority: "medium",
+        cta: "",
+        mandates: "",
     });
     const [processes, setProcesses] = useState<Process[]>([]);
     const [selectedProcessIds, setSelectedProcessIds] = useState<string[]>([]);
@@ -121,6 +123,8 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
             size: "",
             quantity: "",
             priority: "medium",
+            cta: "",
+            mandates: "",
         });
         setSelectedProcessIds([]);
         setCreatedJobId(null);
@@ -290,6 +294,8 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
             if (jobFormData.medium?.trim()) payload.medium = jobFormData.medium.trim();
             if (jobFormData.size?.trim()) payload.size = jobFormData.size.trim();
             if (jobFormData.quantity !== "" && jobFormData.quantity != null) payload.quantity = jobFormData.quantity;
+            if (jobFormData.cta?.trim()) payload.cta = jobFormData.cta.trim();
+            if (jobFormData.mandates?.trim()) payload.mandates = jobFormData.mandates.trim();
             const res = await fetch("/api/jobs", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -521,6 +527,32 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
                                                         disabled={loading}
                                                         className="resize-none"
                                                     />
+                                                </div>
+                                                <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                    <div className="space-y-2">
+                                                        <Label htmlFor="job_cta" className="text-sm font-medium">CTA</Label>
+                                                        <Textarea
+                                                            id="job_cta"
+                                                            value={jobFormData.cta}
+                                                            onChange={(e) => setJobFormData({ ...jobFormData, cta: e.target.value })}
+                                                            placeholder="Optional"
+                                                            rows={3}
+                                                            disabled={loading}
+                                                            className="resize-none"
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <Label htmlFor="job_mandates" className="text-sm font-medium">Mandates</Label>
+                                                        <Textarea
+                                                            id="job_mandates"
+                                                            value={jobFormData.mandates}
+                                                            onChange={(e) => setJobFormData({ ...jobFormData, mandates: e.target.value })}
+                                                            placeholder="Optional"
+                                                            rows={3}
+                                                            disabled={loading}
+                                                            className="resize-none"
+                                                        />
+                                                    </div>
                                                 </div>
                                                 <div className="space-y-2">
                                                     <Label className="text-sm font-medium">Status</Label>

@@ -16,6 +16,8 @@ const createJobSchema = z.object({
     size: z.string().max(50).optional().nullable(),
     quantity: z.union([z.number().int().positive(), z.literal(""), z.null()]).optional().transform(val => val === "" || val === null ? undefined : val),
     priority: z.enum(['low', 'medium', 'high']).default('medium'),
+    cta: z.string().max(5000).optional().nullable().transform(v => v ?? undefined),
+    mandates: z.string().max(5000).optional().nullable().transform(v => v ?? undefined),
     // Process IDs selected in Step 3 (Select processes); link job to these processes.
     process_ids: z.array(z.string().uuid()).optional(),
 })

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createServiceRoleClient } from '@/lib/supabase/service'
 import { getContributorColumnName } from '@/lib/job-process-assignments'
+import { getAttachmentSummaryForJobProcessIds } from '@/lib/process-attachments'
 
 const createRevisionSchema = z.object({
   is_revision: z.literal(true),
@@ -16,6 +17,7 @@ export async function GET(request: Request) {
         const client_id = searchParams.get('client_id')
         const contributor_id = searchParams.get('contributor_id') || searchParams.get('employee_id')
         const job_id = searchParams.get('job_id')
+        const include_attachment_summary = searchParams.get('include_attachment_summary') === 'true'
 
         const supabase = createServiceRoleClient()
         const contributorCol = await getContributorColumnName(supabase)
@@ -145,9 +147,23 @@ export async function GET(request: Request) {
             return seqA - seqB
         })
 
+        let dataWithSummary: any[] = enrichedData
+        if (include_attachment_summary && enrichedData.length > 0) {
+            const jpIdsForSummary = enrichedData.map((row: any) => row.id).filter(Boolean)
+            const summary = await getAttachmentSummaryForJobProcessIds(supabase, jpIdsForSummary)
+            dataWithSummary = enrichedData.map((row: any) => {
+                const s = summary[row.id]
+                return {
+                    ...row,
+                    attachment_count: s?.count ?? 0,
+                    has_attachments: s?.hasAttachments ?? false,
+                }
+            })
+        }
+
         return NextResponse.json({
             success: true,
-            data: enrichedData
+            data: dataWithSummary
         })
 
     } catch (error: any) {

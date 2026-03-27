@@ -42,6 +42,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getJobProcessDisplayName } from "@/lib/process-display";
+import { fetchAggregatedProcessAttachments } from "@/lib/process-attachments";
+import { ProcessAttachmentsTrigger } from "@/components/processes/ProcessAttachmentsTrigger";
 
 interface Job {
     id: string;
@@ -135,11 +137,43 @@ export default function TeamWorkPage() {
     const [loadingComments, setLoadingComments] = useState(false);
     const [loadingTimeEntries, setLoadingTimeEntries] = useState(false);
     const [loadingAttachments, setLoadingAttachments] = useState(false);
+    const [attachmentSummary, setAttachmentSummary] = useState<
+        Record<string, { count: number; hasAttachments: boolean }>
+    >({});
 
     useEffect(() => {
         if (!user) return;
         fetchJobs();
     }, [user]);
+
+    useEffect(() => {
+        const processes = selectedJob?.job_processes;
+        if (!processes?.length) {
+            setAttachmentSummary({});
+            return;
+        }
+        const ids = processes.map((p) => p.id).filter(Boolean);
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await fetch("/api/process-attachments-summary", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "include",
+                    body: JSON.stringify({ job_process_ids: ids }),
+                });
+                const data = await res.json();
+                if (!cancelled && data.success && data.data) {
+                    setAttachmentSummary(data.data);
+                }
+            } catch {
+                if (!cancelled) setAttachmentSummary({});
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedJob]);
 
     const fetchJobs = async () => {
         if (!user?.id) {
@@ -212,71 +246,10 @@ export default function TeamWorkPage() {
     const fetchAllAttachments = async (processId: string, timeEntriesData: any[]) => {
         setLoadingAttachments(true);
         try {
-            // Fetch attachments from multiple sources
-            const allAttachments: Attachment[] = [];
-            
-            // 1. Fetch from attachments table (if any are linked to this process)
-            try {
-                const attRes = await fetch(`/api/attachments?job_process_id=${processId}`);
-                const attData = await attRes.json();
-                if (attData.success && attData.data) {
-                    attData.data.forEach((att: any) => {
-                        allAttachments.push({
-                            ...att,
-                            source: 'Process'
-                        });
-                    });
-                }
-            } catch (e) {
-                console.log('No process attachments found');
-            }
-            
-            // 2. Get attachments from time entries
-            timeEntriesData.forEach((entry: any) => {
-                if (entry.attachments && Array.isArray(entry.attachments)) {
-                    entry.attachments.forEach((path: string, idx: number) => {
-                        const fileName = path.split('/').pop() || `attachment-${idx}`;
-                        allAttachments.push({
-                            id: `time-${entry.id}-${idx}`,
-                            file_name: fileName,
-                            storage_path: path,
-                            source: 'Time Log',
-                            created_at: entry.end_time || entry.start_time
-                        });
-                    });
-                }
+            const uniqueAttachments = await fetchAggregatedProcessAttachments(processId, {
+                timeEntriesData,
             });
-            
-            // 3. Fetch completion attachments from assignments
-            try {
-                const assignRes = await fetch(`/api/job-process-assignments?job_process_id=${processId}`);
-                const assignData = await assignRes.json();
-                if (assignData.success && assignData.data) {
-                    assignData.data.forEach((assignment: any) => {
-                        if (assignment.completion_attachments && Array.isArray(assignment.completion_attachments)) {
-                            assignment.completion_attachments.forEach((path: string, idx: number) => {
-                                const fileName = path.split('/').pop() || `attachment-${idx}`;
-                                allAttachments.push({
-                                    id: `completion-${assignment.id}-${idx}`,
-                                    file_name: fileName,
-                                    storage_path: path,
-                                    source: 'Completion',
-                                    created_at: assignment.completed_at || assignment.updated_at
-                                });
-                            });
-                        }
-                    });
-                }
-            } catch (e) {
-                console.log('No assignment attachments found');
-            }
-            
-            // Remove duplicates by storage_path
-            const uniqueAttachments = allAttachments.filter((att, index, self) => 
-                index === self.findIndex(a => a.storage_path === att.storage_path)
-            );
-            
-            setAttachments(uniqueAttachments);
+            setAttachments(uniqueAttachments as Attachment[]);
         } catch (error) {
             console.error('Error fetching attachments:', error);
         } finally {
@@ -307,7 +280,8 @@ export default function TeamWorkPage() {
     };
     
     const getStorageUrl = (path: string) => {
-        return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/attachments/${path}`;
+        const base = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+        return `${base}/storage/v1/object/public/attachments/${path}`;
     };
 
     const getStatusIcon = (status: string) => {
@@ -523,13 +497,18 @@ export default function TeamWorkPage() {
                                                 </div>
                                             </div>
                                             
-                                            <div className="flex items-center gap-4">
+                                            <div className="flex items-center gap-1 sm:gap-2">
                                                 <div className="text-right">
                                                     <Badge variant={getStatusBadgeVariant(status) as any} className="capitalize">
                                                         {status.replace('_', ' ')}
                                                     </Badge>
                                                     <p className="text-xs text-muted-foreground mt-1">{progress}% complete</p>
                                                 </div>
+                                                <ProcessAttachmentsTrigger
+                                                    jobProcessId={process.id}
+                                                    hasAttachments={Boolean(attachmentSummary[process.id]?.hasAttachments)}
+                                                    attachmentCount={attachmentSummary[process.id]?.count}
+                                                />
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"

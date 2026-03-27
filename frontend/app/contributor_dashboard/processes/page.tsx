@@ -21,6 +21,7 @@ import { isToday, isYesterday, isSameWeek, isSameMonth, parseISO } from "date-fn
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { AssignmentProgressSlider } from "@/components/jobs/AssignmentProgressSlider";
+import { ProcessAttachmentsTrigger } from "@/components/processes/ProcessAttachmentsTrigger";
 
 export default function ContributorProcessesPage() {
     const { user } = useAuth();
@@ -43,7 +44,9 @@ export default function ContributorProcessesPage() {
     const fetchProcesses = async () => {
         setLoading(true);
         try {
-            const response = await fetch(`/api/job-processes?contributor_id=${user?.id}`);
+            const response = await fetch(
+                `/api/job-processes?contributor_id=${user?.id}&include_attachment_summary=true`
+            );
             const data = await response.json();
 
             if (data.success) {
@@ -294,7 +297,7 @@ export default function ContributorProcessesPage() {
                                                         </div>
 
                                                         {/* Progress & Badge */}
-                                                        <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
+                                                        <div className="flex items-center gap-2 sm:gap-4 w-full sm:w-auto justify-between sm:justify-end">
                                                             <div className="w-32" onClick={(e) => e.stopPropagation()}>
                                                                 <AssignmentProgressSlider
                                                                     assignmentId={process.id}
@@ -302,6 +305,11 @@ export default function ContributorProcessesPage() {
                                                                     onUpdate={fetchProcesses}
                                                                 />
                                                             </div>
+                                                            <ProcessAttachmentsTrigger
+                                                                jobProcessId={process.id}
+                                                                hasAttachments={Boolean(process.has_attachments)}
+                                                                attachmentCount={process.attachment_count}
+                                                            />
                                                             <Badge variant={
                                                                 status === 'completed' ? 'default' :
                                                                     status === 'in_progress' ? 'secondary' :

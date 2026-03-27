@@ -11,12 +11,12 @@ export default function ContributorDashboardLayout({
 }) {
     return (
         <ProtectedRoute requiredRole="contributor">
-            <div className="flex min-h-screen pb-7">
+            <div className="flex min-h-screen min-w-0 pb-7">
                 <ContributorSidebar />
-                <div className="flex-1 lg:ml-64 flex flex-col">
+                <div className="flex min-w-0 flex-1 flex-col lg:ml-64">
                     <ContributorHeader />
                     <ContributorLayoutWrapper>
-                        <main className="flex-1 p-4 sm:p-6">
+                        <main className="min-w-0 flex-1 p-4 sm:p-6">
                             {children}
                         </main>
                     </ContributorLayoutWrapper>

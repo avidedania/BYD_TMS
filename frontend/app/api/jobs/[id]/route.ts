@@ -15,6 +15,8 @@ const updateJobSchema = z.object({
     size: z.string().max(50).optional().nullable(),
     quantity: z.union([z.number().int().positive(), z.null()]).optional(),
     priority: z.enum(['low', 'medium', 'high']).optional(),
+    cta: z.string().max(5000).optional().nullable(),
+    mandates: z.string().max(5000).optional().nullable(),
     process_ids: z.array(z.string().uuid()).optional(),
 })
 

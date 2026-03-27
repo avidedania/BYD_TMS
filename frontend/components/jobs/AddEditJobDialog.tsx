@@ -35,6 +35,8 @@ interface Job {
     size?: string;
     quantity?: number;
     priority?: string;
+    cta?: string | null;
+    mandates?: string | null;
 }
 
 interface Process {
@@ -99,6 +101,8 @@ export function AddEditJobDialog({
         size: "",
         quantity: "" as string | number,
         priority: "medium",
+        cta: "",
+        mandates: "",
     });
 
     // Reset form when dialog opens
@@ -117,6 +121,8 @@ export function AddEditJobDialog({
                     size: job.size || "",
                     quantity: job.quantity || "",
                     priority: job.priority || "medium",
+                    cta: (job as any).cta || "",
+                    mandates: (job as any).mandates || "",
                 });
             } else {
                 setFormData({
@@ -131,6 +137,8 @@ export function AddEditJobDialog({
                     size: "",
                     quantity: "",
                     priority: "medium",
+                    cta: "",
+                    mandates: "",
                 });
                 setSelectedProcesses([]);
             }
@@ -230,6 +238,8 @@ export function AddEditJobDialog({
                 medium: formData.medium || null,
                 size: formData.size || null,
                 quantity: formData.quantity === "" ? null : formData.quantity,
+                cta: formData.cta?.trim() || null,
+                mandates: formData.mandates?.trim() || null,
                 process_ids: selectedProcesses, // Send selected processes
             };
             
@@ -282,6 +292,8 @@ export function AddEditJobDialog({
             size: "",
             quantity: "",
             priority: "medium",
+            cta: "",
+            mandates: "",
         });
         setSelectedProcesses([]);
         setExistingJobProcesses([]);
@@ -345,6 +357,31 @@ export function AddEditJobDialog({
                                 disabled={loading}
                                 rows={3}
                             />
+                        </div>
+
+                        <div className="col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="cta">CTA</Label>
+                                <Textarea
+                                    id="cta"
+                                    value={formData.cta}
+                                    onChange={(e) => setFormData({ ...formData, cta: e.target.value })}
+                                    disabled={loading}
+                                    rows={3}
+                                    placeholder="Optional"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="mandates">Mandates</Label>
+                                <Textarea
+                                    id="mandates"
+                                    value={formData.mandates}
+                                    onChange={(e) => setFormData({ ...formData, mandates: e.target.value })}
+                                    disabled={loading}
+                                    rows={3}
+                                    placeholder="Optional"
+                                />
+                            </div>
                         </div>
 
                         <div className="space-y-2">
