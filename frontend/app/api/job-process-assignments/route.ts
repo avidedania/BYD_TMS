@@ -244,74 +244,73 @@ export async function GET(request: NextRequest) {
             throw error;
         }
 
-        // Enrich with related data
-        const enrichedAssignments = await Promise.all(
-            (assignments || []).map(async (assignment) => {
-                // Get the contributor ID from whichever column exists
-                const contribId = assignment[contributorCol] || assignment.contributor_id || assignment.employee_id;
-                
-                // Get contributor
-                const { data: contributor } = await supabase
-                    .from('employees')
-                    .select('id, full_name, email')
-                    .eq('id', contribId)
-                    .single();
-
-                // Get job_process
-                const { data: jobProcess } = await supabase
-                    .from('job_processes')
-                    .select('*')
-                    .eq('id', assignment.job_process_id)
-                    .single();
-
-                let job = null;
-                let process = null;
-
-                if (jobProcess) {
-                    // Get job
-                    const { data: jobData } = await supabase
-                        .from('jobs')
-                        .select('id, job_name, job_number, client_id')
-                        .eq('id', jobProcess.job_id)
-                        .single();
-                    
-                    if (jobData) {
-                        const { data: client } = await supabase
-                            .from('clients')
-                            .select('company_name')
-                            .eq('id', jobData.client_id)
-                            .single();
-                        
-                        job = { ...jobData, client };
-                    }
-
-                    // Get process
-                    const processId = jobProcess.process_lookup_id || jobProcess.process_id;
-                    if (processId) {
-                        const { data: processData } = await supabase
-                            .from('processes')
-                            .select('id, name, sequence_number')
-                            .eq('id', processId)
-                            .single();
-                        process = processData;
-                    }
-                }
-
-                return {
-                    ...assignment,
-                    contributor_id: contribId, // Normalize to contributor_id
-                    status: assignment.status || 'pending',
-                    progress: assignment.progress ?? 0,
-                    priority: assignment.priority || 'medium',
-                    contributor,
-                    job_process: jobProcess ? {
-                        ...jobProcess,
-                        job,
-                        process
-                    } : null
-                };
-            })
+        const assignmentList = assignments || [];
+        const contributorIds = Array.from(
+            new Set(
+                assignmentList
+                    .map((a: any) => a[contributorCol] || a.contributor_id || a.employee_id)
+                    .filter(Boolean)
+            )
         );
+        const jobProcessIds = Array.from(new Set(assignmentList.map((a: any) => a.job_process_id).filter(Boolean)));
+
+        const [{ data: contributors }, { data: jobProcesses }] = await Promise.all([
+            contributorIds.length > 0
+                ? supabase.from('employees').select('id, full_name, email').in('id', contributorIds)
+                : Promise.resolve({ data: [] as any[] }),
+            jobProcessIds.length > 0
+                ? supabase.from('job_processes').select('*').in('id', jobProcessIds)
+                : Promise.resolve({ data: [] as any[] }),
+        ]);
+
+        const jobProcessesList = jobProcesses || [];
+        const jobIds = Array.from(new Set(jobProcessesList.map((jp: any) => jp.job_id).filter(Boolean)));
+        const processIds = Array.from(
+            new Set(jobProcessesList.map((jp: any) => jp.process_lookup_id || jp.process_id).filter(Boolean))
+        );
+
+        const [{ data: jobs }, { data: processes }] = await Promise.all([
+            jobIds.length > 0
+                ? supabase.from('jobs').select('id, job_name, job_number, client_id').in('id', jobIds)
+                : Promise.resolve({ data: [] as any[] }),
+            processIds.length > 0
+                ? supabase.from('processes').select('id, name, sequence_number').in('id', processIds)
+                : Promise.resolve({ data: [] as any[] }),
+        ]);
+
+        const clientIds = Array.from(new Set((jobs || []).map((j: any) => j.client_id).filter(Boolean)));
+        const { data: clientRows } = clientIds.length > 0
+            ? await supabase.from('clients').select('id, company_name').in('id', clientIds)
+            : { data: [] as any[] };
+
+        const contributorsById = new Map((contributors || []).map((c: any) => [c.id, c]));
+        const jobProcessesById = new Map(jobProcessesList.map((jp: any) => [jp.id, jp]));
+        const jobsById = new Map((jobs || []).map((j: any) => [j.id, j]));
+        const clientsById = new Map((clientRows || []).map((c: any) => [c.id, c]));
+        const processesById = new Map((processes || []).map((p: any) => [p.id, p]));
+
+        const enrichedAssignments = assignmentList.map((assignment: any) => {
+            const contribId = assignment[contributorCol] || assignment.contributor_id || assignment.employee_id;
+            const jobProcess = jobProcessesById.get(assignment.job_process_id) || null;
+            const processId = jobProcess ? (jobProcess.process_lookup_id || jobProcess.process_id) : null;
+            const job = jobProcess ? jobsById.get(jobProcess.job_id) || null : null;
+            const client = job?.client_id ? clientsById.get(job.client_id) || null : null;
+            return {
+                ...assignment,
+                contributor_id: contribId,
+                status: assignment.status || 'pending',
+                progress: assignment.progress ?? 0,
+                priority: assignment.priority || 'medium',
+                contributor: contribId ? contributorsById.get(contribId) || null : null,
+                job_process: jobProcess
+                    ? {
+                        ...jobProcess,
+                        job: job ? { ...job, client } : null,
+                        process: processId ? processesById.get(processId) || null : null,
+                    }
+                    : null,
+            };
+        });
 
         return NextResponse.json({ success: true, data: enrichedAssignments });
 

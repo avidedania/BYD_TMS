@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createServiceRoleClient } from '@/lib/supabase/service'
+import { getContributorColumnName } from '@/lib/job-process-assignments'
 
 const createRevisionSchema = z.object({
   is_revision: z.literal(true),
@@ -17,8 +18,9 @@ export async function GET(request: Request) {
         const job_id = searchParams.get('job_id')
 
         const supabase = createServiceRoleClient()
+        const contributorCol = await getContributorColumnName(supabase)
 
-        // Build base query - just get job_processes with all columns
+        // Build base query
         let query = supabase
             .from('job_processes')
             .select('*')
@@ -35,125 +37,109 @@ export async function GET(request: Request) {
             throw error
         }
 
-        // Enrich each job_process with related data
-        const enrichedData = await Promise.all(
-            (jobProcesses || []).map(async (jp) => {
-                // Get the process ID from whichever column exists
+        const list = jobProcesses || []
+        if (list.length === 0) {
+            return NextResponse.json({ success: true, data: [] })
+        }
+
+        const jobIds = Array.from(new Set(list.map((jp: any) => jp.job_id).filter(Boolean)))
+        const processIds = Array.from(
+            new Set(list.map((jp: any) => jp.process_lookup_id || jp.process_id).filter(Boolean))
+        )
+        const jpIds = list.map((jp: any) => jp.id)
+
+        // Jobs + processes + assignments in batched queries
+        const [{ data: jobs }, { data: processes }, { data: allAssignments }] = await Promise.all([
+            supabase
+                .from('jobs')
+                .select('id, job_name, job_number, client_id, client:clients(company_name)')
+                .in('id', jobIds),
+            processIds.length > 0
+                ? supabase
+                    .from('processes')
+                    .select('id, name, sequence_number, description')
+                    .in('id', processIds)
+                : Promise.resolve({ data: [] as any[] }),
+            jpIds.length > 0
+                ? (() => {
+                    let q = supabase
+                        .from('job_process_assignments')
+                        .select('*')
+                        .in('job_process_id', jpIds)
+                    if (contributor_id) q = q.eq(contributorCol, contributor_id)
+                    return q
+                })()
+                : Promise.resolve({ data: [] as any[] }),
+        ])
+
+        const jobsById = new Map((jobs || []).map((j: any) => [j.id, j]))
+        const processesById = new Map((processes || []).map((p: any) => [p.id, p]))
+
+        const contributorIds = new Set<string>()
+        const assignedByIds = new Set<string>()
+        const assignmentsByJP = new Map<string, any[]>()
+        ;(allAssignments || []).forEach((a: any) => {
+            const cid = a[contributorCol] || a.contributor_id || a.employee_id
+            if (cid) contributorIds.add(cid)
+            if (a.assigned_by) assignedByIds.add(a.assigned_by)
+            if (!assignmentsByJP.has(a.job_process_id)) assignmentsByJP.set(a.job_process_id, [])
+            assignmentsByJP.get(a.job_process_id)!.push(a)
+        })
+
+        const [{ data: contributors }, { data: admins }, { data: assignerEmployees }] = await Promise.all([
+            contributorIds.size > 0
+                ? supabase.from('employees').select('id, full_name, email').in('id', Array.from(contributorIds))
+                : Promise.resolve({ data: [] as any[] }),
+            assignedByIds.size > 0
+                ? supabase.from('admins').select('id, full_name').in('id', Array.from(assignedByIds))
+                : Promise.resolve({ data: [] as any[] }),
+            assignedByIds.size > 0
+                ? supabase.from('employees').select('id, full_name').in('id', Array.from(assignedByIds))
+                : Promise.resolve({ data: [] as any[] }),
+        ])
+
+        const contributorsById = new Map((contributors || []).map((c: any) => [c.id, c]))
+        const adminsById = new Map((admins || []).map((a: any) => [a.id, a]))
+        const assignerEmployeesById = new Map((assignerEmployees || []).map((e: any) => [e.id, e]))
+
+        const enrichedData = list
+            .map((jp: any) => {
                 const processId = jp.process_lookup_id || jp.process_id
+                const job = jobsById.get(jp.job_id) || null
+                if (client_id && job?.client_id !== client_id) return null
 
-                // Get job details
-                const { data: job } = await supabase
-                    .from('jobs')
-                    .select(`
-                        id,
-                        job_name,
-                        job_number,
-                        client_id,
-                        client:clients(company_name)
-                    `)
-                    .eq('id', jp.job_id)
-                    .single()
+                const rawAssignments = assignmentsByJP.get(jp.id) || []
+                if (contributor_id && rawAssignments.length === 0) return null
 
-                // Filter by client_id if specified
-                if (client_id && job?.client_id !== client_id) {
-                    return null
-                }
-
-                // Get process details
-                let process = null
-                if (processId) {
-                    const { data: processData } = await supabase
-                        .from('processes')
-                        .select('id, name, sequence_number, description')
-                        .eq('id', processId)
-                        .single()
-                    process = processData
-                }
-
-                // Get assignments - select all columns to handle both column names
-                const { data: assignments } = await supabase
-                    .from('job_process_assignments')
-                    .select('*')
-                    .eq('job_process_id', jp.id)
-
-                // Filter by contributor_id if specified
-                // Handle both column names: contributor_id or employee_id
-                if (contributor_id) {
-                    const hasContributor = (assignments || []).some(
-                        a => (a.contributor_id === contributor_id) || (a.employee_id === contributor_id)
-                    )
-                    if (!hasContributor) {
-                        return null
+                const enrichedAssignments = rawAssignments.map((assignment: any) => {
+                    const contribId = assignment[contributorCol] || assignment.contributor_id || assignment.employee_id
+                    const assignedById = assignment.assigned_by
+                    const admin = assignedById ? adminsById.get(assignedById) : null
+                    const employee = assignedById ? assignerEmployeesById.get(assignedById) : null
+                    return {
+                        ...assignment,
+                        contributor_id: contribId,
+                        status: assignment.status || 'pending',
+                        progress: assignment.progress ?? 0,
+                        priority: assignment.priority || 'medium',
+                        contributor: contribId ? contributorsById.get(contribId) || null : null,
+                        assigned_by_name: admin?.full_name || employee?.full_name || undefined,
+                        assigned_by_role: admin ? 'admin' : employee ? 'contributor' : undefined,
                     }
-                }
-
-                // Get contributor details and assigner (who assigned this) for each assignment
-                const enrichedAssignments = await Promise.all(
-                    (assignments || []).map(async (assignment) => {
-                        // Get contributor ID from whichever column exists
-                        const contribId = assignment.contributor_id || assignment.employee_id
-                        
-                        const { data: contributor } = await supabase
-                            .from('employees')
-                            .select('id, full_name, email')
-                            .eq('id', contribId)
-                            .single()
-
-                        // Resolve assigned_by to name and role (admin or contributor)
-                        let assigned_by_name: string | null = null
-                        let assigned_by_role: 'admin' | 'contributor' | null = null
-                        const assignedById = assignment.assigned_by
-                        if (assignedById) {
-                            const { data: admin } = await supabase
-                                .from('admins')
-                                .select('id, full_name')
-                                .eq('id', assignedById)
-                                .single()
-                            if (admin?.full_name) {
-                                assigned_by_name = admin.full_name
-                                assigned_by_role = 'admin'
-                            } else {
-                                const { data: employee } = await supabase
-                                    .from('employees')
-                                    .select('id, full_name')
-                                    .eq('id', assignedById)
-                                    .single()
-                                if (employee?.full_name) {
-                                    assigned_by_name = employee.full_name
-                                    assigned_by_role = 'contributor'
-                                }
-                            }
-                        }
-                        
-                        return { 
-                            ...assignment, 
-                            contributor_id: contribId,
-                            status: assignment.status || 'pending',
-                            progress: assignment.progress ?? 0,
-                            priority: assignment.priority || 'medium',
-                            contributor,
-                            assigned_by_name: assigned_by_name ?? undefined,
-                            assigned_by_role: assigned_by_role ?? undefined
-                        }
-                    })
-                )
+                })
 
                 return {
                     ...jp,
-                    // Normalize to process_lookup_id for frontend compatibility
                     process_lookup_id: processId,
                     job,
-                    process,
-                    assignments: enrichedAssignments
+                    process: processId ? processesById.get(processId) || null : null,
+                    assignments: enrichedAssignments,
                 }
             })
-        )
-
-        // Filter out nulls (entries that didn't match filters)
-        const filteredData = enrichedData.filter(item => item !== null)
+            .filter(Boolean)
 
         // Sort by process sequence_number if available
-        filteredData.sort((a, b) => {
+        enrichedData.sort((a: any, b: any) => {
             const seqA = a?.process?.sequence_number || 0
             const seqB = b?.process?.sequence_number || 0
             return seqA - seqB
@@ -161,7 +147,7 @@ export async function GET(request: Request) {
 
         return NextResponse.json({
             success: true,
-            data: filteredData
+            data: enrichedData
         })
 
     } catch (error: any) {
