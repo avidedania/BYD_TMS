@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getJobProcessDisplayName } from "@/lib/process-display";
 
 interface TimeEntry {
     id: string;
@@ -624,7 +625,10 @@ export default function TimeTrackingPage() {
                                             <SelectItem value="all">All processes</SelectItem>
                                             {allProcesses.map((process) => (
                                                 <SelectItem key={process.id} value={process.id}>
-                                                    {process.process?.name} - {process.job?.job_name}
+                                                    {getJobProcessDisplayName(process.process?.name || 'Process', {
+                                                        isRevision: process.is_revision,
+                                                        revisionNumber: process.revision_number
+                                                    })} - {process.job?.job_name}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
@@ -887,7 +891,10 @@ export default function TimeTrackingPage() {
                                         <SelectContent>
                                             {myProcesses.map((process) => (
                                                 <SelectItem key={process.id} value={process.id}>
-                                                    {process.process?.name} - {process.job?.job_name}
+                                                    {getJobProcessDisplayName(process.process?.name || 'Process', {
+                                                        isRevision: process.is_revision,
+                                                        revisionNumber: process.revision_number
+                                                    })} - {process.job?.job_name}
                                                     {process.status === 'completed' && ' (Completed)'}
                                                 </SelectItem>
                                             ))}

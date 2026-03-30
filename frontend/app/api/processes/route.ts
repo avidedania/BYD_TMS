@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service'
+import { canUserAssignWork } from '@/lib/user-type'
 
 const createProcessSchema = z.object({
     name: z.string().min(1, 'Process name is required'),
@@ -18,9 +20,32 @@ const updateProcessSchema = z.object({
     is_active: z.boolean().optional(),
 })
 
+async function ensureProcessAccess() {
+    const authClient = await createClient()
+    const { data: { user }, error: authError } = await authClient.auth.getUser()
+    if (authError || !user) {
+        return { error: NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 }) }
+    }
+
+    const canAssign = await canUserAssignWork(user.id, authClient)
+    if (!canAssign) {
+        return {
+            error: NextResponse.json(
+                { success: false, error: 'Forbidden. Only admins or contributors with assign permission can manage processes.' },
+                { status: 403 }
+            )
+        }
+    }
+
+    return { error: null }
+}
+
 // GET /api/processes - only active processes by default (journey mapping list)
 export async function GET(request: Request) {
     try {
+        const access = await ensureProcessAccess()
+        if (access.error) return access.error
+
         const { searchParams } = new URL(request.url)
         const includeInactive = searchParams.get('include_inactive') === 'true'
 
@@ -54,6 +79,9 @@ export async function GET(request: Request) {
 // POST /api/processes - Create a new process
 export async function POST(request: Request) {
     try {
+        const access = await ensureProcessAccess()
+        if (access.error) return access.error
+
         const body = await request.json()
         const validatedData = createProcessSchema.parse(body)
 
@@ -91,6 +119,9 @@ export async function POST(request: Request) {
 // PUT /api/processes - Update a process
 export async function PUT(request: Request) {
     try {
+        const access = await ensureProcessAccess()
+        if (access.error) return access.error
+
         const body = await request.json()
         const { id, ...updateData } = body
 
@@ -138,6 +169,9 @@ export async function PUT(request: Request) {
 // DELETE /api/processes - Delete a process
 export async function DELETE(request: Request) {
     try {
+        const access = await ensureProcessAccess()
+        if (access.error) return access.error
+
         const { searchParams } = new URL(request.url)
         const id = searchParams.get('id')
 

@@ -22,6 +22,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { AssignmentProgressSlider } from "@/components/jobs/AssignmentProgressSlider";
 import { ProcessAttachmentsTrigger } from "@/components/processes/ProcessAttachmentsTrigger";
+import { getJobProcessDisplayName } from "@/lib/process-display";
 
 export default function ContributorProcessesPage() {
     const { user } = useAuth();
@@ -90,9 +91,13 @@ export default function ContributorProcessesPage() {
     const filteredProcesses = processes.filter(process => {
         const myAssignment = process.assignments?.find((a: any) => a.contributor_id === user?.id);
         const assignmentStatus = myAssignment?.status || 'pending';
+        const displayName = getJobProcessDisplayName(process.process?.name || '', {
+            isRevision: process.is_revision,
+            revisionNumber: process.revision_number
+        });
 
         const matchesSearch =
-            (process.process?.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+            displayName.toLowerCase().includes(searchQuery.toLowerCase()) ||
             (process.job?.job_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
             (process.job?.client?.company_name || '').toLowerCase().includes(searchQuery.toLowerCase());
 
@@ -286,7 +291,10 @@ export default function ContributorProcessesPage() {
                                                         {/* Process Info */}
                                                         <div className="flex-1 min-w-0 w-full text-center sm:text-left">
                                                             <h4 className="font-semibold text-foreground group-hover:text-primary transition-colors">
-                                                                {process.process?.name}
+                                                                {getJobProcessDisplayName(process.process?.name || 'Process', {
+                                                                    isRevision: process.is_revision,
+                                                                    revisionNumber: process.revision_number
+                                                                })}
                                                             </h4>
                                                             {process.due_date && (
                                                                 <div className="flex items-center justify-center sm:justify-start gap-1.5 text-xs text-muted-foreground mt-1">

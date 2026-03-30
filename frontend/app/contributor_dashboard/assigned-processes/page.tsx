@@ -51,6 +51,16 @@ import { SubmitProcessDialog } from "@/components/processes/SubmitProcessDialog"
 import { useJobProcessesRealtime, useCommentsRealtime, useTimeEntriesRealtime } from "@/hooks/use-realtime-subscription";
 import { getJobProcessDisplayName } from "@/lib/process-display";
 import { ProcessAttachmentsTrigger } from "@/components/processes/ProcessAttachmentsTrigger";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 // ActiveProcessTabs is now handled at the layout level
 
 interface Assignment {
@@ -143,6 +153,8 @@ export default function AssignedProcessesPage() {
     // Dialogs
     const [stopTimerDialogOpen, setStopTimerDialogOpen] = useState(false);
     const [submitProcessDialogOpen, setSubmitProcessDialogOpen] = useState(false);
+    const [revisionConfirmOpen, setRevisionConfirmOpen] = useState(false);
+    const [creatingRevision, setCreatingRevision] = useState(false);
     
     // View mode: 'details' or 'time-logs'
     const [viewMode, setViewMode] = useState<'details' | 'time-logs'>('details');
@@ -267,12 +279,16 @@ export default function AssignedProcessesPage() {
             const data = await res.json();
             
             if (data.success) {
-                setProcesses(data.data || []);
+                const nextProcesses = data.data || [];
+                setProcesses(nextProcesses);
                 // Don't auto-select any process - wait for user to click
+                return nextProcesses as ProcessItem[];
             }
+            return [] as ProcessItem[];
         } catch (error) {
             console.error('Error fetching processes:', error);
             toast.error("Failed to load processes");
+            return [] as ProcessItem[];
         } finally {
             setLoading(false);
         }
@@ -560,6 +576,53 @@ export default function AssignedProcessesPage() {
         }
     };
 
+    const handleCreateRevision = async () => {
+        if (!selectedProcess || !selectedAssignment || !user?.id) return;
+
+        setCreatingRevision(true);
+        try {
+            const revisionRes = await fetch('/api/job-processes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    is_revision: true,
+                    revision_of_job_process_id: selectedProcess.id,
+                    assignment: {
+                        contributor_id: selectedAssignment.contributor_id || user.id,
+                        description: selectedAssignment.description || selectedProcess.description || null,
+                        priority: selectedAssignment.priority || 'medium',
+                        start_date: selectedAssignment.start_date || selectedProcess.start_date || null,
+                        end_date: selectedAssignment.end_date || selectedProcess.due_date || null,
+                    },
+                }),
+            });
+            const revisionData = await revisionRes.json();
+            if (!revisionData.success || !revisionData.data?.id) {
+                throw new Error(revisionData.error || 'Failed to create revision');
+            }
+
+            const newRevisionId = revisionData.data.id as string;
+
+            const refreshed = await fetchProcesses();
+            const createdRevision = refreshed.find((p) => p.id === newRevisionId) || null;
+            if (createdRevision) {
+                setSelectedProcess(createdRevision);
+            }
+
+            const revisionNo = revisionData.data.revision_number;
+            toast.success(
+                revisionNo
+                    ? `Revision ${revisionNo} created successfully`
+                    : 'Revision created successfully'
+            );
+        } catch (error: any) {
+            toast.error(error?.message || 'Failed to create revision');
+        } finally {
+            setCreatingRevision(false);
+            setRevisionConfirmOpen(false);
+        }
+    };
+
     const formatElapsedTime = (seconds: number) => {
         const hrs = Math.floor(seconds / 3600);
         const mins = Math.floor((seconds % 3600) / 60);
@@ -837,10 +900,28 @@ export default function AssignedProcessesPage() {
                                 {/* Timer Controls Only */}
                                 <div className="flex items-center gap-2">
                                     {selectedAssignment?.status === 'completed' ? (
-                                        <Badge variant="default" className="bg-green-600 gap-1 py-1.5 px-3">
-                                            <CheckCircle2 className="h-4 w-4" />
-                                            Completed
-                                        </Badge>
+                                        <div className="flex flex-col items-end gap-2">
+                                            <Badge variant="default" className="bg-green-600 gap-1 py-1.5 px-3">
+                                                <CheckCircle2 className="h-4 w-4" />
+                                                Completed
+                                            </Badge>
+                                            <Button
+                                                variant="default"
+                                                size="sm"
+                                                onClick={() => setRevisionConfirmOpen(true)}
+                                                disabled={creatingRevision}
+                                                className="rounded-full px-5 bg-purple-600 hover:bg-purple-700 text-white"
+                                            >
+                                                {creatingRevision ? (
+                                                    <>
+                                                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                                        Creating Revision...
+                                                    </>
+                                                ) : (
+                                                    'Revision'
+                                                )}
+                                            </Button>
+                                        </div>
                                     ) : activeTimer ? (() => {
                                         const timer = activeTimers.find(t => t.id === activeTimer);
                                         const isPaused = timer?.paused_at;
@@ -1481,6 +1562,32 @@ export default function AssignedProcessesPage() {
                     onSuccess={handleProcessSubmitted}
                 />
             )}
+
+            <AlertDialog open={revisionConfirmOpen} onOpenChange={setRevisionConfirmOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Create next revision?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will create a new revision for this completed process and assign it to you.
+                            You can create revisions multiple times with no limit.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={creatingRevision}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={(event) => {
+                                event.preventDefault();
+                                if (!creatingRevision) {
+                                    void handleCreateRevision();
+                                }
+                            }}
+                            disabled={creatingRevision}
+                        >
+                            {creatingRevision ? 'Creating...' : 'Confirm Revision'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
         </div>
     );

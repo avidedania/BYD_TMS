@@ -852,7 +852,7 @@ export default function AssignProcessPage() {
                                             <TableCell className="py-2 px-3">
                                                 <div className="flex items-center gap-1.5">
                                                     <span className="truncate max-w-[140px]" title={getJobProcessDisplayName(assignment.job_process?.process?.name ?? "-", { isRevision: assignment.job_process?.is_revision, revisionNumber: assignment.job_process?.revision_number })}>
-                                                        {assignment.job_process?.process?.name ?? "-"}
+                                                        {getJobProcessDisplayName(assignment.job_process?.process?.name ?? "-", { isRevision: assignment.job_process?.is_revision, revisionNumber: assignment.job_process?.revision_number })}
                                                     </span>
                                                     {assignment.job_process?.is_revision && (
                                                         <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">R{assignment.job_process?.revision_number || ''}</Badge>

@@ -32,6 +32,7 @@ import {
     DialogTitle,
     DialogDescription,
 } from "@/components/ui/dialog";
+import { getJobProcessDisplayName } from "@/lib/process-display";
 
 interface DashboardStats {
     totalJobs: number;
@@ -154,7 +155,10 @@ export default function ContributorDashboardPage() {
                         // Add to recent list
                         recentList.push({
                             id: p.id,
-                            name: p.process?.name || 'Unknown Process',
+                            name: getJobProcessDisplayName(p.process?.name || 'Unknown Process', {
+                                isRevision: p.is_revision,
+                                revisionNumber: p.revision_number
+                            }),
                             jobName: p.job?.job_name || 'Unknown Job',
                             clientName: p.job?.client?.company_name || 'Unknown Client',
                             status: status,

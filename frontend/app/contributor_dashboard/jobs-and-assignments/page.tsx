@@ -47,6 +47,7 @@ import {
 import { AddEditJobDialog } from "@/components/jobs/AddEditJobDialog";
 import { CreateJobStepperDialog } from "@/components/jobs/CreateJobStepperDialog";
 import { JobDetailsDialog } from "@/components/jobs/JobDetailsDialog";
+import { AddEditProcessDialog } from "@/components/admin/AddEditProcessDialog";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { CommentSection } from "@/components/comments/CommentSection";
 import { getJobProcessDisplayName } from "@/lib/process-display";
@@ -78,7 +79,10 @@ interface Client {
 interface Process {
     id: string;
     name: string;
+    description?: string;
     sequence_number: number;
+    hourly_rate?: number;
+    is_active?: boolean;
 }
 
 interface JobProcess {
@@ -124,7 +128,7 @@ export default function JobsAndAssignmentsPage() {
     const router = useRouter();
     const { user, loading: authLoading, canAssignWork } = useAuth();
     const { toast } = useToast();
-    const [activeTab, setActiveTab] = useState<"jobs" | "assignments">("jobs");
+    const [activeTab, setActiveTab] = useState<"jobs" | "assignments" | "processes">("jobs");
 
     // Redirect if no permission
     useEffect(() => {
@@ -244,6 +248,13 @@ export default function JobsAndAssignmentsPage() {
     const [existingAttachments, setExistingAttachments] = useState<{ name: string; url: string }[]>([]);
     const [editAttachments, setEditAttachments] = useState<File[]>([]);
     const [attachments, setAttachments] = useState<File[]>([]);
+    const [processCatalog, setProcessCatalog] = useState<Process[]>([]);
+    const [processesLoading, setProcessesLoading] = useState(false);
+    const [processSearch, setProcessSearch] = useState("");
+    const [processSequenceFilter, setProcessSequenceFilter] = useState("all");
+    const [processDialogOpen, setProcessDialogOpen] = useState(false);
+    const [selectedProcess, setSelectedProcess] = useState<Process | undefined>(undefined);
+    const [processDeleteId, setProcessDeleteId] = useState<string | null>(null);
 
     const filteredJobsForAssign = selectedClient ? jobsForAssign.filter((j) => j.client_id === selectedClient) : [];
     const jobsForFilter = clientFilter !== "all" ? jobsForAssign.filter((j) => j.client_id === clientFilter) : jobsForAssign;
@@ -257,6 +268,23 @@ export default function JobsAndAssignmentsPage() {
             console.error("Failed to fetch assignments", e);
         }
     }, []);
+
+    const fetchProcessCatalog = useCallback(async () => {
+        setProcessesLoading(true);
+        try {
+            const res = await fetch("/api/processes?include_inactive=true", { credentials: "include" });
+            const data = await res.json();
+            if (data.success) {
+                setProcessCatalog(data.data || []);
+            } else {
+                throw new Error(data.error || "Failed to fetch processes");
+            }
+        } catch (e: any) {
+            toast({ title: "Error", description: e.message || "Failed to fetch processes", variant: "destructive" });
+        } finally {
+            setProcessesLoading(false);
+        }
+    }, [toast]);
 
     useEffect(() => {
         if (user && canAssignWork && activeTab === "assignments") {
@@ -293,6 +321,12 @@ export default function JobsAndAssignmentsPage() {
                 .then((d) => setJobProcesses(d.success ? d.data || [] : []));
         } else setJobProcesses([]);
     }, [selectedJobId]);
+
+    useEffect(() => {
+        if (user && canAssignWork && activeTab === "processes") {
+            fetchProcessCatalog();
+        }
+    }, [user, canAssignWork, activeTab, fetchProcessCatalog]);
 
     useEffect(() => {
         let result = assignments;
@@ -490,6 +524,33 @@ export default function JobsAndAssignmentsPage() {
         }
     };
 
+    const handleAddProcess = () => {
+        setSelectedProcess(undefined);
+        setProcessDialogOpen(true);
+    };
+
+    const handleEditProcess = (process: Process) => {
+        setSelectedProcess(process);
+        setProcessDialogOpen(true);
+    };
+
+    const handleDeleteProcess = async () => {
+        if (!processDeleteId) return;
+        try {
+            const res = await fetch(`/api/processes?id=${processDeleteId}`, {
+                method: "DELETE",
+                credentials: "include",
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error || "Failed to delete process");
+            toast({ title: "Success", description: "Process deleted successfully" });
+            setProcessDeleteId(null);
+            fetchProcessCatalog();
+        } catch (e: any) {
+            toast({ title: "Error", description: e.message || "Failed to delete process", variant: "destructive" });
+        }
+    };
+
     const getStatusColor = (status: string) => {
         switch (status) {
             case "completed": return "bg-green-500";
@@ -506,6 +567,17 @@ export default function JobsAndAssignmentsPage() {
             default: return "outline";
         }
     };
+
+    const filteredProcesses = processCatalog.filter((process) => {
+        const matchesSearch = !processSearch.trim() || [process.name, process.description || ""]
+            .join(" ")
+            .toLowerCase()
+            .includes(processSearch.trim().toLowerCase());
+        const matchesSequence = processSequenceFilter === "all" || String(process.sequence_number) === processSequenceFilter;
+        return matchesSearch && matchesSequence;
+    });
+    const processSequenceOptions = Array.from(new Set(processCatalog.map((p) => p.sequence_number)))
+        .sort((a, b) => a - b);
 
     if (authLoading || !user || !canAssignWork) {
         return (
@@ -524,8 +596,8 @@ export default function JobsAndAssignmentsPage() {
                 </div>
             </div>
 
-            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "jobs" | "assignments")} className="space-y-4">
-                <TabsList className="grid w-full max-w-md grid-cols-2">
+            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "jobs" | "assignments" | "processes")} className="space-y-4">
+                <TabsList className="grid w-full max-w-lg grid-cols-3">
                     <TabsTrigger value="jobs" className="gap-2">
                         <Briefcase className="h-4 w-4" />
                         Jobs
@@ -533,6 +605,10 @@ export default function JobsAndAssignmentsPage() {
                     <TabsTrigger value="assignments" className="gap-2">
                         <Users className="h-4 w-4" />
                         Assignments
+                    </TabsTrigger>
+                    <TabsTrigger value="processes" className="gap-2">
+                        <CheckSquare className="h-4 w-4" />
+                        Processes
                     </TabsTrigger>
                 </TabsList>
 
@@ -864,7 +940,7 @@ export default function JobsAndAssignmentsPage() {
                                                     <TableCell className="py-2 px-3">
                                                         <div className="flex items-center gap-1.5">
                                                             <span className="truncate max-w-[140px]" title={getJobProcessDisplayName(assignment.job_process?.process?.name ?? "-", { isRevision: assignment.job_process?.is_revision, revisionNumber: assignment.job_process?.revision_number })}>
-                                                                {assignment.job_process?.process?.name ?? "-"}
+                                                                {getJobProcessDisplayName(assignment.job_process?.process?.name ?? "-", { isRevision: assignment.job_process?.is_revision, revisionNumber: assignment.job_process?.revision_number })}
                                                             </span>
                                                             {assignment.job_process?.is_revision && (
                                                                 <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">R{assignment.job_process?.revision_number ?? ""}</Badge>
@@ -1281,6 +1357,131 @@ export default function JobsAndAssignmentsPage() {
                             )}
                         </DialogContent>
                     </Dialog>
+                </TabsContent>
+
+                <TabsContent value="processes" className="space-y-4">
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                            <div>
+                                <CardTitle>Process List</CardTitle>
+                                <CardDescription>Create, edit, and delete process templates available in the system.</CardDescription>
+                            </div>
+                            <Button onClick={handleAddProcess}>
+                                <Plus className="mr-2 h-4 w-4" />
+                                Add Process
+                            </Button>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="mb-4 flex flex-wrap items-end gap-3">
+                                <div className="relative flex-1 min-w-[200px]">
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                        placeholder="Search by process name or description..."
+                                        value={processSearch}
+                                        onChange={(e) => setProcessSearch(e.target.value)}
+                                        className="pl-9"
+                                    />
+                                </div>
+                                <Select value={processSequenceFilter} onValueChange={setProcessSequenceFilter}>
+                                    <SelectTrigger className="w-full sm:w-[160px]">
+                                        <SelectValue placeholder="Sequence" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Sequences</SelectItem>
+                                        {processSequenceOptions.map((seq) => (
+                                            <SelectItem key={seq} value={String(seq)}>
+                                                Sequence {seq}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            {processesLoading ? (
+                                <div className="flex justify-center py-12">
+                                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                                </div>
+                            ) : filteredProcesses.length === 0 ? (
+                                <div className="text-center py-12">
+                                    <CheckSquare className="h-10 w-10 mx-auto mb-3 text-muted-foreground opacity-50" />
+                                    <h3 className="font-semibold">No Processes Found</h3>
+                                    <p className="mt-1 text-sm text-muted-foreground">
+                                        {processSearch.trim() || processSequenceFilter !== "all"
+                                            ? "No processes match your filters."
+                                            : "Click 'Add Process' to create one."}
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="min-w-0 overflow-x-auto rounded-md border">
+                                    <Table className="w-full min-w-[700px]">
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead className="w-[90px]">Order</TableHead>
+                                                <TableHead className="w-[200px]">Process Name</TableHead>
+                                                <TableHead>Description</TableHead>
+                                                <TableHead className="w-[110px]">Hourly Rate</TableHead>
+                                                <TableHead className="w-[110px]">Status</TableHead>
+                                                <TableHead className="w-[110px] text-right">Actions</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {filteredProcesses.map((process) => (
+                                                <TableRow key={process.id}>
+                                                    <TableCell className="font-medium">{process.sequence_number}</TableCell>
+                                                    <TableCell className="font-medium">{process.name}</TableCell>
+                                                    <TableCell className="max-w-[320px] truncate text-muted-foreground" title={process.description || "-"}>
+                                                        {process.description || "-"}
+                                                    </TableCell>
+                                                    <TableCell>{typeof process.hourly_rate === "number" ? process.hourly_rate : 0}</TableCell>
+                                                    <TableCell>
+                                                        <Badge variant={process.is_active === false ? "secondary" : "default"}>
+                                                            {process.is_active === false ? "Inactive" : "Active"}
+                                                        </Badge>
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        <div className="flex justify-end gap-2">
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                onClick={() => handleEditProcess(process)}
+                                                            >
+                                                                <Pencil className="h-4 w-4" />
+                                                            </Button>
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                className="text-destructive hover:text-destructive/90"
+                                                                onClick={() => setProcessDeleteId(process.id)}
+                                                            >
+                                                                <Trash2 className="h-4 w-4" />
+                                                            </Button>
+                                                        </div>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    <AddEditProcessDialog
+                        open={processDialogOpen}
+                        onClose={() => {
+                            setProcessDialogOpen(false);
+                            setSelectedProcess(undefined);
+                        }}
+                        process={selectedProcess}
+                        onProcessSaved={fetchProcessCatalog}
+                    />
+
+                    <DeleteConfirmDialog
+                        open={!!processDeleteId}
+                        onClose={() => setProcessDeleteId(null)}
+                        onConfirm={handleDeleteProcess}
+                        title="Delete Process?"
+                        message="Are you sure you want to delete this process? Any job setup using it may be affected."
+                    />
                 </TabsContent>
             </Tabs>
         </div>

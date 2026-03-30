@@ -3,12 +3,20 @@ import { z } from 'zod'
 import { createServiceRoleClient } from '@/lib/supabase/service'
 import { getContributorColumnName } from '@/lib/job-process-assignments'
 import { getAttachmentSummaryForJobProcessIds } from '@/lib/process-attachments'
+import { getCurrentUserInfo, logActivity } from '@/lib/activity-logger'
 
 const createRevisionSchema = z.object({
   is_revision: z.literal(true),
   revision_of_job_process_id: z.string().uuid(),
   job_id: z.string().uuid().optional(), // optional; we copy from source if not provided
   process_id: z.string().uuid().optional(), // optional; we copy from source if not provided
+  assignment: z.object({
+    contributor_id: z.string().uuid(),
+    description: z.string().nullable().optional(),
+    priority: z.enum(['low', 'medium', 'high']).optional(),
+    start_date: z.string().nullable().optional(),
+    end_date: z.string().nullable().optional(),
+  }).optional(),
 })
 
 export async function GET(request: Request) {
@@ -187,7 +195,7 @@ export async function POST(request: Request) {
                 { status: 400 }
             )
         }
-        const { revision_of_job_process_id } = parsed.data
+        const { revision_of_job_process_id, assignment } = parsed.data
 
         // Select all columns - this handles both old schema (without revision columns) and new schema
         const { data: source, error: fetchErr } = await supabase
@@ -265,6 +273,12 @@ export async function POST(request: Request) {
 
         if (insertErr) {
             console.error('Error creating revision job_process:', insertErr)
+            if (insertErr.code === '23505' || insertErr.message?.toLowerCase().includes('duplicate key')) {
+                return NextResponse.json(
+                    { success: false, error: 'Revision was created at the same time by another request. Please try again.' },
+                    { status: 409 }
+                )
+            }
             // Check if it's a missing column error
             if (insertErr.message?.includes('column') && (insertErr.message?.includes('is_revision') || insertErr.message?.includes('revision_of') || insertErr.message?.includes('revision_number'))) {
                 return NextResponse.json(
@@ -276,6 +290,52 @@ export async function POST(request: Request) {
                 { success: false, error: insertErr.message },
                 { status: 500 }
             )
+        }
+
+        if (assignment?.contributor_id) {
+            const contributorCol = await getContributorColumnName(supabase)
+            const assignmentInsertData: Record<string, unknown> = {
+                job_process_id: newRow.id,
+                [contributorCol]: assignment.contributor_id,
+                description: assignment.description ?? null,
+                priority: assignment.priority ?? 'medium',
+                start_date: assignment.start_date ?? null,
+                end_date: assignment.end_date ?? null,
+            }
+
+            const { error: assignmentError } = await supabase
+                .from('job_process_assignments')
+                .insert(assignmentInsertData)
+
+            if (assignmentError) {
+                console.error('Error creating assignment for revision:', assignmentError)
+                return NextResponse.json(
+                    { success: false, error: assignmentError.message || 'Revision created but assignment failed' },
+                    { status: 500 }
+                )
+            }
+        }
+
+        const userInfo = await getCurrentUserInfo()
+        if (userInfo) {
+            await logActivity({
+                user_id: userInfo.id,
+                user_type: userInfo.type,
+                action: 'revision_created',
+                entity_type: 'job_process',
+                entity_id: newRow.id,
+                entity_name: `Revision ${newRow.revision_number ?? ''}`.trim(),
+                description: `Created revision ${newRow.revision_number ?? ''} for job process ${originalIdToCount}`.trim(),
+                metadata: {
+                    source_job_process_id: revision_of_job_process_id,
+                    original_job_process_id: originalIdToCount,
+                    revision_job_process_id: newRow.id,
+                    revision_number: newRow.revision_number,
+                    job_id: newRow.job_id,
+                    process_lookup_id: newRow.process_lookup_id ?? null,
+                    process_id: newRow.process_id ?? null,
+                },
+            })
         }
 
         return NextResponse.json({ success: true, data: newRow })

@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ProcessDetailsDialog } from "@/components/processes/ProcessDetailsDialog";
 import { useJobProcessesRealtime, useAssignmentsRealtime } from "@/hooks/use-realtime-subscription";
+import { getJobProcessDisplayName } from "@/lib/process-display";
 
 
 
@@ -227,7 +228,10 @@ export default function AdminDashboardPage() {
                                                     onClick={() => handleProcessClick(process)}
                                                 >
                                                     <TableCell className="font-medium">
-                                                        {process.process?.name}
+                                                        {getJobProcessDisplayName(process.process?.name || 'Process', {
+                                                            isRevision: process.is_revision,
+                                                            revisionNumber: process.revision_number
+                                                        })}
                                                     </TableCell>
                                                     <TableCell>
                                                         <div className="text-sm">
