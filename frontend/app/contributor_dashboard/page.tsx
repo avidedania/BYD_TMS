@@ -578,7 +578,7 @@ export default function ContributorDashboardPage() {
                                 {recentProcesses.map((process) => (
                                     <Link
                                         key={process.id}
-                                        href={`/contributor_dashboard/assigned-processes?selected=${process.id}`}
+                                        href={`/contributor_dashboard/assigned-processes?processId=${process.id}`}
                                         className="block"
                                     >
                                         <div className="p-3 rounded-lg border hover:bg-accent transition-colors cursor-pointer group">

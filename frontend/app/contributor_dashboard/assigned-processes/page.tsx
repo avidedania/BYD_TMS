@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, MouseEvent } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -118,8 +119,10 @@ interface Comment {
 
 export default function AssignedProcessesPage() {
     const { user } = useAuth();
+    const pathname = usePathname();
     const searchParams = useSearchParams();
-    const selectedId = searchParams.get('selected');
+    const processIdParam = searchParams.get('processId');
+    const selectedId = processIdParam || searchParams.get('selected');
     const statusParam = searchParams.get('status');
     const overdueParam = searchParams.get('overdue');
     
@@ -175,6 +178,34 @@ export default function AssignedProcessesPage() {
         }
     }, [statusParam, overdueParam]);
 
+    const buildProcessUrl = useCallback((processId?: string) => {
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete("selected");
+        if (processId) {
+            params.set("processId", processId);
+        } else {
+            params.delete("processId");
+        }
+        const queryString = params.toString();
+        return queryString ? `${pathname}?${queryString}` : pathname;
+    }, [pathname, searchParams]);
+
+    const handleProcessLinkClick = useCallback(
+        (event: MouseEvent<HTMLAnchorElement>, process: ProcessItem) => {
+            if (
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey ||
+                event.button !== 0
+            ) {
+                return;
+            }
+            setSelectedProcess(process);
+        },
+        []
+    );
+
     // Fetch processes and check for active timer
     useEffect(() => {
         if (user?.id) {
@@ -213,12 +244,15 @@ export default function AssignedProcessesPage() {
 
     // Auto-select process from URL param
     useEffect(() => {
-        if (selectedId && processes.length > 0) {
-            const process = processes.find(p => p.id === selectedId);
-            if (process) {
-                setSelectedProcess(process);
-            }
+        if (!selectedId) {
+            setSelectedProcess(null);
+            return;
         }
+
+        if (processes.length === 0) return;
+
+        const process = processes.find(p => p.id === selectedId);
+        setSelectedProcess(process || null);
     }, [selectedId, processes]);
 
     // Timer tick for selected process
@@ -805,11 +839,12 @@ export default function AssignedProcessesPage() {
                                 );
                                 
                                 return (
-                                    <div
+                                    <Link
                                         key={process.id}
-                                        onClick={() => setSelectedProcess(process)}
+                                        href={buildProcessUrl(process.id)}
+                                        onClick={(event) => handleProcessLinkClick(event, process)}
                                         className={cn(
-                                            "p-3 rounded-lg cursor-pointer transition-all mb-1 border",
+                                            "block p-3 rounded-lg cursor-pointer transition-all mb-1 border",
                                             isSelected 
                                                 ? "bg-muted border-border" 
                                                 : "hover:bg-muted/50 border-transparent",
@@ -855,7 +890,7 @@ export default function AssignedProcessesPage() {
                                             />
                                             <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                                         </div>
-                                    </div>
+                                    </Link>
                                 );
                             })}
                         </div>

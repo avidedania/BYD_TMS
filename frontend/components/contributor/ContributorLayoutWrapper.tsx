@@ -100,7 +100,7 @@ export function ContributorLayoutWrapper({ children }: ContributorLayoutWrapperP
         const timer = activeTimers.find(t => t.id === timerId);
         if (timer?.job_process_assignment?.job_process?.id) {
             const processId = timer.job_process_assignment.job_process.id;
-            router.push(`/contributor_dashboard/assigned-processes?selected=${processId}`);
+            router.push(`/contributor_dashboard/assigned-processes?processId=${processId}`);
         }
     };
 
