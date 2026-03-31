@@ -20,6 +20,17 @@ const createRevisionSchema = z.object({
   }).optional(),
 })
 
+async function getProcessColumnName(supabase: any): Promise<'process_lookup_id' | 'process_id'> {
+    const { error } = await supabase
+        .from('job_processes')
+        .select('process_lookup_id')
+        .limit(1)
+    if (error && (error.code === '42703' || error.message?.includes('process_lookup_id'))) {
+        return 'process_id'
+    }
+    return 'process_lookup_id'
+}
+
 export async function GET(request: Request) {
     const startedAt = Date.now()
     try {
@@ -34,11 +45,16 @@ export async function GET(request: Request) {
 
         const supabase = createServiceRoleClient()
         const contributorCol = await getContributorColumnName(supabase)
+        const processColumn = await getProcessColumnName(supabase)
 
         // Build base query
+        const baseSelect =
+            processColumn === 'process_lookup_id'
+                ? 'id, job_id, process_lookup_id, status, is_revision, revision_number, revision_of_job_process_id, created_at, updated_at'
+                : 'id, job_id, process_id, status, is_revision, revision_number, revision_of_job_process_id, created_at, updated_at'
         let query = supabase
             .from('job_processes')
-            .select('id, job_id, process_id, process_lookup_id, status, is_revision, revision_number, revision_of_job_process_id, created_at, updated_at')
+            .select(baseSelect)
             .order('created_at', { ascending: false })
             .range(offset, offset + limit - 1)
 
