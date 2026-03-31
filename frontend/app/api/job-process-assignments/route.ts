@@ -6,6 +6,7 @@ import { getContributorColumnName } from '@/lib/job-process-assignments';
 import { sendAssignmentEmail, getJobProcessLabels } from '@/lib/email';
 import { createNotification } from '@/lib/notifications';
 import { canUserAssignWork } from '@/lib/user-type';
+import { recordApiMetric } from '@/lib/metrics';
 
 // Schema for creating assignment
 const assignmentSchema = z.object({
@@ -198,6 +199,7 @@ export async function POST(request: NextRequest) {
 
 // GET /api/job-process-assignments - Get assignments (contributors see only their own unless admin/can_assign)
 export async function GET(request: NextRequest) {
+    const startedAt = Date.now();
     try {
         const authClient = await createClient();
         const { data: { user }, error: authError } = await authClient.auth.getUser();
@@ -210,6 +212,9 @@ export async function GET(request: NextRequest) {
         const job_process_id = searchParams.get('job_process_id');
         const contributor_idParam = searchParams.get('contributor_id');
         const limit = searchParams.get('limit');
+        const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
+        const pageLimit = Math.min(200, Math.max(1, parseInt(limit || searchParams.get('per_page') || '100', 10)));
+        const offset = (page - 1) * pageLimit;
 
         const canAssign = await canUserAssignWork(user.id, authClient);
 
@@ -218,8 +223,9 @@ export async function GET(request: NextRequest) {
 
         let query = supabase
             .from('job_process_assignments')
-            .select('*')
-            .order('created_at', { ascending: false });
+            .select('*', { count: 'exact' })
+            .order('created_at', { ascending: false })
+            .range(offset, offset + pageLimit - 1);
 
         // Contributors without assign permission see only their own assignments
         if (!canAssign) {
@@ -232,12 +238,7 @@ export async function GET(request: NextRequest) {
             query = query.eq('job_process_id', job_process_id);
         }
 
-        if (limit) {
-            const n = parseInt(limit, 10);
-            if (!isNaN(n) && n > 0) query = query.limit(n);
-        }
-
-        const { data: assignments, error } = await query;
+        const { data: assignments, error, count } = await query;
 
         if (error) {
             console.error('Error fetching assignments:', error);
@@ -312,10 +313,33 @@ export async function GET(request: NextRequest) {
             };
         });
 
-        return NextResponse.json({ success: true, data: enrichedAssignments });
+        const responseBody = {
+            success: true,
+            data: enrichedAssignments,
+            total: count || 0,
+            page,
+            limit: pageLimit,
+            totalPages: Math.ceil((count || 0) / pageLimit) || 1,
+        };
+        await recordApiMetric({
+            endpoint: '/api/job-process-assignments',
+            method: 'GET',
+            status_code: 200,
+            duration_ms: Date.now() - startedAt,
+            row_count: enrichedAssignments.length,
+            payload_bytes: JSON.stringify(responseBody).length,
+        });
+        return NextResponse.json(responseBody);
 
     } catch (error: any) {
         console.error('Error fetching assignments:', error);
+        await recordApiMetric({
+            endpoint: '/api/job-process-assignments',
+            method: 'GET',
+            status_code: 500,
+            duration_ms: Date.now() - startedAt,
+            error: error?.message,
+        });
         return NextResponse.json(
             { success: false, error: error.message || 'Failed to fetch assignments' },
             { status: 500 }

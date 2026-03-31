@@ -1,3 +1,7 @@
+-- MANUAL OPERATIONAL SCRIPT (DO NOT RUN AS MIGRATION)
+-- This script is intentionally kept outside supabase/migrations because it is destructive.
+-- Run only with explicit backup + approval in controlled maintenance windows.
+
 -- =====================================================
 -- FIX DUPLICATE PROCESSES - COMPLETE CLEANUP SCRIPT
 -- =====================================================

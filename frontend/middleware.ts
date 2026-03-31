@@ -48,13 +48,9 @@ export async function middleware(request: NextRequest) {
             request.nextUrl.pathname.startsWith('/contributor_dashboard') ||
             request.nextUrl.pathname.startsWith('/client_dashboard')
 
-        // Redirect to login if accessing protected route without session
-        // NOTE: Disabled because the app uses custom email-only login that doesn't create a Supabase session
-        /*
         if (isProtectedRoute && !session) {
             return NextResponse.redirect(new URL('/login', request.url))
         }
-        */
 
         // Redirect to appropriate dashboard if already logged in and trying to access login
         if (request.nextUrl.pathname === '/login' && session) {

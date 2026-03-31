@@ -759,9 +759,9 @@ export default function AssignedProcessesPage() {
     const selectedAssignment = selectedProcess ? getMyAssignment(selectedProcess) : null;
 
     return (
-        <div className="flex -m-6 h-[calc(100vh-2rem)]">
+        <div className="flex flex-col lg:flex-row -m-4 sm:-m-6 h-auto lg:h-[calc(100vh-2rem)]">
             {/* Process List Sidebar */}
-            <div className="w-80 border-r bg-card flex flex-col">
+            <div className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r bg-card flex flex-col">
                 {/* Search & Filters Header */}
                 <div className="p-4 border-b space-y-3">
                     <div className="relative">

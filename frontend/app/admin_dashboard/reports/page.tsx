@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FileText, Download, Calendar } from "lucide-react";
 import { ExportHelpers } from "@/lib/export-utils";
 
-type ReportType = 'tasks' | 'jobs' | 'employees' | 'time_tracking';
+type ReportType = 'tasks' | 'jobs' | 'employees' | 'time_tracking' | 'api_performance';
 
 export default function ReportsPage() {
     const [selectedReport, setSelectedReport] = useState<ReportType>('tasks');
@@ -39,6 +39,12 @@ export default function ReportsPage() {
             description: 'Hours logged by employees across all tasks',
             icon: Calendar,
         },
+        {
+            id: 'api_performance' as ReportType,
+            title: 'API Performance (p95)',
+            description: 'Endpoint latency, error rate, request count, payload size',
+            icon: FileText,
+        },
     ];
 
     const generateReport = async () => {
@@ -58,13 +64,16 @@ export default function ReportsPage() {
                 case 'time_tracking':
                     endpoint = '/api/time-entries';
                     break;
+                case 'api_performance':
+                    endpoint = '/api/performance-metrics?hours=24';
+                    break;
             }
 
             const response = await fetch(endpoint);
             const data = await response.json();
 
             if (data.success) {
-                setReportData(data.data);
+                setReportData(Array.isArray(data.data) ? data.data : []);
             }
         } catch (error) {
             console.error('Error generating report:', error);
@@ -76,6 +85,10 @@ export default function ReportsPage() {
     const exportReport = (format: 'csv' | 'excel') => {
         if (reportData.length === 0) {
             alert('Please generate a report first');
+            return;
+        }
+        if (selectedReport === 'api_performance') {
+            alert('Export for API performance is not enabled yet.');
             return;
         }
         // Map report type to ExportHelpers key (time_tracking -> timeEntries)

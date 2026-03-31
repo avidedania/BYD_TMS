@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service'
 import { canUserAssignWork } from '@/lib/user-type'
+import { recordApiMetric } from '@/lib/metrics'
 
 const createJobSchema = z.object({
     job_name: z.string().min(1, 'Job name is required'),
@@ -24,6 +25,7 @@ const createJobSchema = z.object({
 
 // GET /api/jobs
 export async function GET(request: Request) {
+    const startedAt = Date.now()
     try {
         const { searchParams } = new URL(request.url)
         const search = searchParams.get('search') || ''
@@ -35,15 +37,16 @@ export async function GET(request: Request) {
 
         const supabase = createServiceRoleClient()
 
-        const page = parseInt(searchParams.get('page') || '1')
-        const limit = parseInt(searchParams.get('limit') || '100')
+        const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
+        const limit = Math.min(200, Math.max(1, parseInt(searchParams.get('limit') || '100', 10)))
         const offset = (page - 1) * limit
 
         // First, fetch jobs with client info
         let query = supabase
             .from('jobs')
             .select(`
-                *,
+                id, job_number, job_name, description, client_id, start_date, end_date, status, priority,
+                brand, medium, size, quantity, cta, mandates, created_at, updated_at,
                 client:clients(id, full_name, company_name)
             `, { count: 'exact' })
             .order('created_at', { ascending: false })
@@ -119,7 +122,7 @@ export async function GET(request: Request) {
             // Fetch all job_processes for these jobs
             const { data: allJobProcesses, error: jpError } = await supabase
                 .from('job_processes')
-                .select('*')
+                .select('id, job_id, process_id, process_lookup_id, status, is_revision, revision_number, revision_of_job_process_id, created_at, updated_at')
                 .in('job_id', jobIds)
             
             if (jpError) {
@@ -160,7 +163,7 @@ export async function GET(request: Request) {
                 
                 const { data: allAssignments, error: assignError } = await supabase
                     .from('job_process_assignments')
-                    .select('*')
+                    .select('id, job_process_id, contributor_id, employee_id, status, progress, priority, assigned_by, start_date, end_date, created_at, updated_at')
                     .in('job_process_id', jpIds)
                 
                 if (assignError) {
@@ -232,16 +235,32 @@ export async function GET(request: Request) {
             }))
         }
 
-        return NextResponse.json({
+        const responseBody = {
             success: true,
             data: enrichedJobs,
             total: count || 0,
             page,
             limit,
             totalPages: Math.ceil((count || 0) / limit)
+        }
+        await recordApiMetric({
+            endpoint: '/api/jobs',
+            method: 'GET',
+            status_code: 200,
+            duration_ms: Date.now() - startedAt,
+            row_count: enrichedJobs.length,
+            payload_bytes: JSON.stringify(responseBody).length,
         })
+        return NextResponse.json(responseBody)
     } catch (error: any) {
         console.error('Error fetching jobs:', error)
+        await recordApiMetric({
+            endpoint: '/api/jobs',
+            method: 'GET',
+            status_code: 500,
+            duration_ms: Date.now() - startedAt,
+            error: error?.message,
+        })
         return NextResponse.json(
             { success: false, error: error.message },
             { status: 500 }

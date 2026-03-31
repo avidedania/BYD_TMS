@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createServiceRoleClient } from '@/lib/supabase/service'
+import { requireAdminUser } from '@/lib/auth/require-admin'
 
 function generatePassword(): string {
     const length = 12
@@ -17,6 +18,11 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
+        const adminCheck = await requireAdminUser()
+        if (!adminCheck.ok) {
+            return NextResponse.json({ success: false, error: adminCheck.error }, { status: adminCheck.status })
+        }
+
         const { id } = await params
 
         const supabase = createServiceRoleClient()

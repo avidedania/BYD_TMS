@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createServiceRoleClient } from '@/lib/supabase/service'
+import { isProdEnv, requireAdminUser } from '@/lib/auth/require-admin'
 
 const createAdminSchema = z.object({
     email: z.string().email('Invalid email address'),
@@ -14,6 +15,17 @@ const createAdminSchema = z.object({
 
 export async function POST(request: Request) {
     try {
+        if (isProdEnv()) {
+            return NextResponse.json(
+                { success: false, error: 'This endpoint is disabled in production.' },
+                { status: 403 }
+            )
+        }
+        const adminCheck = await requireAdminUser()
+        if (!adminCheck.ok) {
+            return NextResponse.json({ success: false, error: adminCheck.error }, { status: adminCheck.status })
+        }
+
         const body = await request.json()
         const { email, full_name, password } = createAdminSchema.parse(body)
 

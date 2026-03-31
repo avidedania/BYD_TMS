@@ -320,9 +320,9 @@ export default function ClientJobsPage() {
     const selectedAssignment = selectedProcess?.assignments?.[0] || null;
 
     return (
-        <div className="flex h-[calc(100vh-4rem)] overflow-hidden -mt-4 -mx-4 sm:-mt-6 sm:-mx-6">
+        <div className="flex flex-col lg:flex-row h-auto lg:h-[calc(100vh-4rem)] overflow-hidden -mt-4 -mx-4 sm:-mt-6 sm:-mx-6">
             {/* First Sidebar - Jobs (fixed; only list scrolls) */}
-            <div className="w-80 border-r bg-card flex flex-col shrink-0 min-h-0">
+            <div className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r bg-card flex flex-col shrink-0 min-h-0">
                 <div className="p-3 border-b space-y-3 shrink-0">
                     <div>
                         <h2 className="font-semibold text-sm">Jobs</h2>
@@ -406,7 +406,7 @@ export default function ClientJobsPage() {
 
             {/* Second Sidebar - Processes (fixed; only list scrolls) */}
             {selectedJob && (
-                <div className="w-80 border-r bg-card flex flex-col shrink-0 min-h-0">
+                <div className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r bg-card flex flex-col shrink-0 min-h-0">
                     <div className="p-3 border-b space-y-3 shrink-0">
                         <div>
                             <h2 className="font-semibold text-sm">Processes</h2>
