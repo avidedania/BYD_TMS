@@ -465,12 +465,19 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
                                         <div className="space-y-2 max-w-md">
                                             <Label htmlFor="client-select" className="text-sm font-medium">Client</Label>
                                             <Select value={selectedClientId} onValueChange={setSelectedClientId}>
-                                                <SelectTrigger id="client-select" className="h-11">
+                                                <SelectTrigger id="client-select" className="h-11 w-full min-w-0">
                                                     <SelectValue placeholder="Select a client" />
                                                 </SelectTrigger>
-                                                <SelectContent position="popper" className="z-[200]">
+                                                <SelectContent
+                                                    position="popper"
+                                                    side="bottom"
+                                                    sideOffset={4}
+                                                    align="start"
+                                                    collisionPadding={12}
+                                                    className="z-[200] max-h-[min(60vh,20rem)] w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)]"
+                                                >
                                                     {clients.map((c) => (
-                                                        <SelectItem key={c.id} value={c.id}>
+                                                        <SelectItem key={c.id} value={c.id} className="truncate">
                                                             {c.company_name} — {c.full_name}
                                                         </SelectItem>
                                                     ))}
@@ -575,8 +582,15 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
                                                         value={jobFormData.status}
                                                         onValueChange={(v) => setJobFormData({ ...jobFormData, status: v })}
                                                     >
-                                                        <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
-                                                        <SelectContent position="popper" className="z-[200]">
+                                                        <SelectTrigger className="h-11 w-full min-w-0"><SelectValue /></SelectTrigger>
+                                                        <SelectContent
+                                                            position="popper"
+                                                            side="bottom"
+                                                            sideOffset={4}
+                                                            align="start"
+                                                            collisionPadding={12}
+                                                            className="z-[200] w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)]"
+                                                        >
                                                             <SelectItem value="active">Active</SelectItem>
                                                             <SelectItem value="on_hold">On Hold</SelectItem>
                                                             <SelectItem value="completed">Completed</SelectItem>
@@ -590,8 +604,15 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
                                                         value={jobFormData.priority}
                                                         onValueChange={(v) => setJobFormData({ ...jobFormData, priority: v })}
                                                     >
-                                                        <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
-                                                        <SelectContent position="popper" className="z-[200]">
+                                                        <SelectTrigger className="h-11 w-full min-w-0"><SelectValue /></SelectTrigger>
+                                                        <SelectContent
+                                                            position="popper"
+                                                            side="bottom"
+                                                            sideOffset={4}
+                                                            align="start"
+                                                            collisionPadding={12}
+                                                            className="z-[200] w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)]"
+                                                        >
                                                             <SelectItem value="low">Low</SelectItem>
                                                             <SelectItem value="medium">Medium</SelectItem>
                                                             <SelectItem value="high">High</SelectItem>
@@ -818,8 +839,15 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
                                                                             value={settings.priority}
                                                                             onValueChange={(v) => setProcessSetting(jp.id, "priority", v)}
                                                                         >
-                                                                            <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                                                                            <SelectContent position="popper" className="z-[200]">
+                                                                            <SelectTrigger className="h-9 w-full min-w-0"><SelectValue /></SelectTrigger>
+                                                                            <SelectContent
+                                                                                position="popper"
+                                                                                side="bottom"
+                                                                                sideOffset={4}
+                                                                                align="start"
+                                                                                collisionPadding={12}
+                                                                                className="z-[200] w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)]"
+                                                                            >
                                                                                 <SelectItem value="low">Low</SelectItem>
                                                                                 <SelectItem value="medium">Medium</SelectItem>
                                                                                 <SelectItem value="high">High</SelectItem>
