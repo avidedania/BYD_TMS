@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createServiceRoleClient } from '@/lib/supabase/service'
-import { requireAdminUser } from '@/lib/auth/require-admin'
+import { requireAdminUser, requireAdminOrAssignWork } from '@/lib/auth/require-admin'
 
 // Validation schema
 const createEmployeeSchema = z.object({
@@ -27,12 +27,12 @@ function generatePassword(): string {
     return password
 }
 
-// GET /api/employees - List all employees
+// GET /api/employees - List employees (admin; or assign-capable contributors for job assignment UI)
 export async function GET(request: Request) {
     try {
-        const adminCheck = await requireAdminUser()
-        if (!adminCheck.ok) {
-            return NextResponse.json({ success: false, error: adminCheck.error }, { status: adminCheck.status })
+        const authCheck = await requireAdminOrAssignWork()
+        if (!authCheck.ok) {
+            return NextResponse.json({ success: false, error: authCheck.error }, { status: authCheck.status })
         }
 
         const { searchParams } = new URL(request.url)

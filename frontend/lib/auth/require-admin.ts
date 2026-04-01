@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service'
-import { resolveUserType } from '@/lib/user-type'
+import { resolveUserType, canUserAssignWork } from '@/lib/user-type'
 
 export async function requireAdminUser() {
   const authClient = await createClient()
@@ -16,4 +16,16 @@ export async function requireAdminUser() {
 
 export function isProdEnv() {
   return process.env.NODE_ENV === 'production'
+}
+
+/** Admin or contributor with can_assign_jobs — same gate as creating jobs / assignments. */
+export async function requireAdminOrAssignWork() {
+  const authClient = await createClient()
+  const { data: { user }, error } = await authClient.auth.getUser()
+  if (error || !user) return { ok: false as const, status: 401, error: 'Unauthorized' }
+
+  if (await canUserAssignWork(user.id, authClient)) {
+    return { ok: true as const, user }
+  }
+  return { ok: false as const, status: 403, error: 'Forbidden' }
 }

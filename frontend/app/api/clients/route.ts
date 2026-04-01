@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createServiceRoleClient } from '@/lib/supabase/service'
-import { requireAdminUser } from '@/lib/auth/require-admin'
+import { requireAdminOrAssignWork } from '@/lib/auth/require-admin'
 
 // Validation schema
 const createClientSchema = z.object({
@@ -23,12 +23,12 @@ function generatePassword(): string {
     return password
 }
 
-// GET /api/clients - List all clients
+// GET /api/clients - List clients (admin full list; assign-capable contributors for job creation)
 export async function GET(request: Request) {
     try {
-        const adminCheck = await requireAdminUser()
-        if (!adminCheck.ok) {
-            return NextResponse.json({ success: false, error: adminCheck.error }, { status: adminCheck.status })
+        const authCheck = await requireAdminOrAssignWork()
+        if (!authCheck.ok) {
+            return NextResponse.json({ success: false, error: authCheck.error }, { status: authCheck.status })
         }
 
         const { searchParams } = new URL(request.url)
@@ -78,12 +78,12 @@ export async function GET(request: Request) {
     }
 }
 
-// POST /api/clients - Create new client
+// POST /api/clients - Create new client (admin or assign-capable contributor)
 export async function POST(request: Request) {
     try {
-        const adminCheck = await requireAdminUser()
-        if (!adminCheck.ok) {
-            return NextResponse.json({ success: false, error: adminCheck.error }, { status: adminCheck.status })
+        const authCheck = await requireAdminOrAssignWork()
+        if (!authCheck.ok) {
+            return NextResponse.json({ success: false, error: authCheck.error }, { status: authCheck.status })
         }
 
         const body = await request.json()

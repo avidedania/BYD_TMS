@@ -146,11 +146,26 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
 
     const fetchClients = async () => {
         try {
-            const res = await fetch("/api/clients?status=active");
+            const res = await fetch("/api/clients?status=active", { credentials: "include" });
             const data = await res.json();
-            if (data.success) setClients(data.data || []);
+            if (data.success) {
+                setClients(data.data || []);
+            } else {
+                toast({
+                    title: "Could not load clients",
+                    description: data.error || "You may not have permission to list clients.",
+                    variant: "destructive",
+                });
+                setClients([]);
+            }
         } catch (e) {
             console.error("Error fetching clients:", e);
+            toast({
+                title: "Could not load clients",
+                description: "Network error. Try again.",
+                variant: "destructive",
+            });
+            setClients([]);
         }
     };
 
@@ -453,7 +468,7 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
                                                 <SelectTrigger id="client-select" className="h-11">
                                                     <SelectValue placeholder="Select a client" />
                                                 </SelectTrigger>
-                                                <SelectContent>
+                                                <SelectContent position="popper" className="z-[200]">
                                                     {clients.map((c) => (
                                                         <SelectItem key={c.id} value={c.id}>
                                                             {c.company_name} — {c.full_name}
@@ -561,7 +576,7 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
                                                         onValueChange={(v) => setJobFormData({ ...jobFormData, status: v })}
                                                     >
                                                         <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
-                                                        <SelectContent>
+                                                        <SelectContent position="popper" className="z-[200]">
                                                             <SelectItem value="active">Active</SelectItem>
                                                             <SelectItem value="on_hold">On Hold</SelectItem>
                                                             <SelectItem value="completed">Completed</SelectItem>
@@ -576,7 +591,7 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
                                                         onValueChange={(v) => setJobFormData({ ...jobFormData, priority: v })}
                                                     >
                                                         <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
-                                                        <SelectContent>
+                                                        <SelectContent position="popper" className="z-[200]">
                                                             <SelectItem value="low">Low</SelectItem>
                                                             <SelectItem value="medium">Medium</SelectItem>
                                                             <SelectItem value="high">High</SelectItem>
@@ -804,7 +819,7 @@ export function CreateJobStepperDialog({ open, onClose, onSuccess, variant = "di
                                                                             onValueChange={(v) => setProcessSetting(jp.id, "priority", v)}
                                                                         >
                                                                             <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                                                                            <SelectContent>
+                                                                            <SelectContent position="popper" className="z-[200]">
                                                                                 <SelectItem value="low">Low</SelectItem>
                                                                                 <SelectItem value="medium">Medium</SelectItem>
                                                                                 <SelectItem value="high">High</SelectItem>
