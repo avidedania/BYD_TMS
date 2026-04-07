@@ -43,9 +43,10 @@ interface AddEditProcessDialogProps {
     onClose: () => void;
     process?: any; // If provided, we are in edit mode
     onProcessSaved: () => void;
+    nextSequenceNumber?: number;
 }
 
-export function AddEditProcessDialog({ open, onClose, process, onProcessSaved }: AddEditProcessDialogProps) {
+export function AddEditProcessDialog({ open, onClose, process, onProcessSaved, nextSequenceNumber = 1 }: AddEditProcessDialogProps) {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
@@ -54,7 +55,7 @@ export function AddEditProcessDialog({ open, onClose, process, onProcessSaved }:
         defaultValues: {
             name: "",
             description: "",
-            sequence_number: 1,
+            sequence_number: nextSequenceNumber,
             hourly_rate: 0,
             is_active: true,
         },
@@ -74,13 +75,13 @@ export function AddEditProcessDialog({ open, onClose, process, onProcessSaved }:
                 form.reset({
                     name: "",
                     description: "",
-                    sequence_number: 1,
+                    sequence_number: nextSequenceNumber,
                     hourly_rate: 0,
                     is_active: true,
                 });
             }
         }
-    }, [open, process, form]);
+    }, [open, process, form, nextSequenceNumber]);
 
     const handleSubmit = async (values: z.infer<typeof processSchema>) => {
         setLoading(true);

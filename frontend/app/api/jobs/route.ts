@@ -312,7 +312,7 @@ export async function POST(request: Request) {
 
         const supabase = createServiceRoleClient()
 
-        const { process_ids: rawProcessIds, ...jobData } = validatedData
+        const { process_ids: rawProcessIds, cta, mandates, ...jobData } = validatedData
         // Normalize: ensure we always have an array of UUIDs for linking (from Step 3 selection).
         const process_ids = Array.isArray(rawProcessIds) ? rawProcessIds.filter((id): id is string => typeof id === 'string' && id.length > 0) : []
         console.log('Process IDs to link:', process_ids.length, process_ids)

@@ -19,7 +19,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { CommentSection } from "@/components/comments/CommentSection";
 import { AttachmentSection } from "@/components/attachments/AttachmentSection";
-import { Loader2 } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
+import { AddEditProcessDialog } from "@/components/admin/AddEditProcessDialog";
 
 interface Job {
     id: string;
@@ -88,6 +89,7 @@ export function AddEditJobDialog({
     const [loading, setLoading] = useState(false);
     const [loadingProcesses, setLoadingProcesses] = useState(false);
     const [error, setError] = useState("");
+    const [isProcessDialogOpen, setIsProcessDialogOpen] = useState(false);
 
     const [formData, setFormData] = useState({
         job_name: "",
@@ -309,6 +311,7 @@ export function AddEditJobDialog({
     };
 
     return (
+        <>
         <Dialog open={open} onOpenChange={handleClose}>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
@@ -564,16 +567,30 @@ export function AddEditJobDialog({
                                 </div>
                             )}
                             
-                            {selectedProcesses.length > 0 && (
-                                <p className="text-sm text-green-600">
-                                    {selectedProcesses.length} process{selectedProcesses.length > 1 ? 'es' : ''} selected
-                                </p>
-                            )}
-                            {!isEdit && selectedProcesses.length === 0 && (
-                                <p className="text-sm text-amber-500">
-                                    Please select at least one process
-                                </p>
-                            )}
+                            <div className="flex items-center justify-between mt-2">
+                                <div>
+                                    {selectedProcesses.length > 0 && (
+                                        <p className="text-sm text-green-600 font-medium">
+                                            {selectedProcesses.length} process{selectedProcesses.length > 1 ? 'es' : ''} selected
+                                        </p>
+                                    )}
+                                    {!isEdit && selectedProcesses.length === 0 && (
+                                        <p className="text-sm text-amber-500 font-medium">
+                                            Please select at least one process
+                                        </p>
+                                    )}
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setIsProcessDialogOpen(true)}
+                                    className="h-8 shadow-sm"
+                                >
+                                    <Plus className="mr-2 h-4 w-4" />
+                                    New Process
+                                </Button>
+                            </div>
                         </div>
 
                     </div>
@@ -608,5 +625,17 @@ export function AddEditJobDialog({
                 )}
             </DialogContent>
         </Dialog>
+
+        {/* Add New Process Modal */}
+        <AddEditProcessDialog
+            open={isProcessDialogOpen}
+            onClose={() => setIsProcessDialogOpen(false)}
+            onProcessSaved={() => {
+                fetchProcesses();
+                setIsProcessDialogOpen(false);
+            }}
+            nextSequenceNumber={processes.length > 0 ? Math.max(...processes.map(p => p.sequence_number || 0)) + 1 : 1}
+        />
+        </>
     );
 }

@@ -124,7 +124,7 @@ export function ActiveProcessTabs({
         return (
             <div 
                 className={cn(
-                    "fixed top-16 left-0 lg:left-64 right-0 z-40 text-white px-4 py-2 flex items-center justify-between cursor-pointer",
+                    "relative w-full text-white px-4 py-2 flex items-center justify-between cursor-pointer border-b shadow-sm",
                     hasRunningTimers ? "bg-red-600" : "bg-blue-600"
                 )}
                 onClick={onToggleMinimize}
@@ -147,7 +147,7 @@ export function ActiveProcessTabs({
     }
 
     return (
-        <div className="fixed top-16 left-0 lg:left-64 right-0 z-40 bg-background border-b shadow-sm">
+        <div className="relative w-full bg-background border-b shadow-sm">
             {/* Tab Bar */}
             <div className="flex items-center h-12 px-2 gap-1">
                 {/* Recording indicator */}
@@ -174,7 +174,7 @@ export function ActiveProcessTabs({
                                 <div
                                     key={timer.id}
                                     className={cn(
-                                        "group flex items-center gap-2 px-3 py-1.5 rounded-lg cursor-pointer transition-all min-w-[200px] max-w-[280px]",
+                                        "flex items-center gap-2 px-3 py-1.5 rounded-lg cursor-pointer transition-all min-w-[200px] max-w-[300px]",
                                         isSelected 
                                             ? "bg-primary text-primary-foreground" 
                                             : "bg-muted/50 hover:bg-muted"
@@ -210,7 +210,7 @@ export function ActiveProcessTabs({
                                     </span>
                                     
                                     {/* Pause/Resume or Stop button */}
-                                    <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <div className="flex items-center gap-1">
                                         {timer.paused_at ? (
                                             // Resume button
                                             onResumeTimer && (
@@ -220,15 +220,15 @@ export function ActiveProcessTabs({
                                                         onResumeTimer(timer.id);
                                                     }}
                                                     className={cn(
-                                                        "p-1 rounded",
+                                                        "p-1.5 rounded-md",
                                                         isSelected 
-                                                            ? "hover:bg-primary-foreground/20" 
-                                                            : "hover:bg-green-100 dark:hover:bg-green-900/30"
+                                                            ? "bg-primary-foreground/20 hover:bg-primary-foreground/30" 
+                                                            : "bg-green-100 hover:bg-green-200 dark:bg-green-900/40"
                                                     )}
                                                     title="Resume timer"
                                                 >
                                                     <Play className={cn(
-                                                        "h-3 w-3",
+                                                        "h-4 w-4",
                                                         isSelected ? "text-primary-foreground" : "text-green-600"
                                                     )} />
                                                 </button>
@@ -242,15 +242,15 @@ export function ActiveProcessTabs({
                                                         onPauseTimer(timer.id);
                                                     }}
                                                     className={cn(
-                                                        "p-1 rounded",
+                                                        "p-1.5 rounded-md",
                                                         isSelected 
-                                                            ? "hover:bg-primary-foreground/20" 
-                                                            : "hover:bg-blue-100 dark:hover:bg-blue-900/30"
+                                                            ? "bg-primary-foreground/20 hover:bg-primary-foreground/30" 
+                                                            : "bg-blue-100 hover:bg-blue-200 dark:bg-blue-900/40"
                                                     )}
                                                     title="Pause timer"
                                                 >
                                                     <Pause className={cn(
-                                                        "h-3 w-3",
+                                                        "h-4 w-4",
                                                         isSelected ? "text-primary-foreground" : "text-blue-600"
                                                     )} />
                                                 </button>
@@ -264,15 +264,15 @@ export function ActiveProcessTabs({
                                                 onStopTimer(timer.id);
                                             }}
                                             className={cn(
-                                                "p-1 rounded",
+                                                "p-1.5 rounded-md",
                                                 isSelected 
-                                                    ? "hover:bg-primary-foreground/20" 
-                                                    : "hover:bg-red-100 dark:hover:bg-red-900/30"
+                                                    ? "bg-primary-foreground/20 hover:bg-primary-foreground/30" 
+                                                    : "bg-red-100 hover:bg-red-200 dark:bg-red-900/40"
                                             )}
                                             title="Stop timer"
                                         >
                                             <Square className={cn(
-                                                "h-3 w-3",
+                                                "h-4 w-4",
                                                 isSelected ? "text-primary-foreground" : "text-red-500"
                                             )} />
                                         </button>

@@ -179,6 +179,52 @@ export function SubmitProcessDialog({
         return uploadedPaths;
     };
 
+    /**
+     * Auto-stop any running or paused timers for this process before submission.
+     * - Running timers (no end_time, no paused_at): stop with end_time = now
+     * - Paused timers (no end_time, has paused_at): finalize with end_time = now, use accumulated time
+     */
+    const stopActiveTimers = async (): Promise<void> => {
+        try {
+            // Fetch ALL time entries (including active ones without end_time)
+            const res = await fetch(`/api/time-entries?job_process_id=${processId}`);
+            const data = await res.json();
+            if (!data.success || !data.data) return;
+
+            const allEntries: any[] = data.data;
+            // Find all entries that haven't been stopped yet
+            const unstoppedEntries = allEntries.filter((e: any) => !e.end_time);
+
+            if (unstoppedEntries.length === 0) return;
+
+            const now = new Date().toISOString();
+
+            // Stop each active/paused timer and save time
+            await Promise.all(
+                unstoppedEntries.map((entry: any) =>
+                    fetch(`/api/time-entries/${entry.id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ end_time: now }),
+                    })
+                )
+            );
+
+            // Dispatch event so the active timer bar updates
+            window.dispatchEvent(new CustomEvent('timer-stopped'));
+
+            if (unstoppedEntries.length > 0) {
+                toast.info(`${unstoppedEntries.length} active timer(s) stopped and saved automatically.`);
+            }
+
+            // Refetch time entries so the total time is accurate
+            await fetchTimeEntries();
+        } catch (error) {
+            console.error('Error auto-stopping timers:', error);
+            // Non-blocking — don't prevent submission if this fails
+        }
+    };
+
     const handleSubmit = async () => {
         if (!notes.trim() && files.length === 0) {
             toast.error("Please add completion notes or upload at least one attachment");
@@ -193,7 +239,10 @@ export function SubmitProcessDialog({
 
         setLoading(true);
         try {
-            // Upload files first if any
+            // ✅ Step 1: Auto-stop any running/paused timers before submitting
+            await stopActiveTimers();
+
+            // Step 2: Upload files if any
             let attachmentPaths: string[] = [];
             if (files.length > 0) {
                 attachmentPaths = await uploadFiles();
@@ -201,15 +250,7 @@ export function SubmitProcessDialog({
 
             const { totalMinutes } = calculateTotalTime();
 
-            console.log("Submitting process completion:", {
-                assignmentId,
-                processId,
-                notes: notes.trim() || null,
-                attachmentPaths,
-                totalMinutes
-            });
-
-            // Update assignment status to completed
+            // Step 3: Mark assignment as completed
             const response = await fetch(`/api/job-process-assignments/${assignmentId}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
