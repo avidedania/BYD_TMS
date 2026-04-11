@@ -175,7 +175,7 @@ export async function PUT(
 
         const supabase = createServiceRoleClient()
 
-        const { process_ids, ...jobUpdateData } = validatedData
+        const { process_ids, cta, mandates, ...jobUpdateData } = validatedData
 
         // Update job data
         const { data: job, error } = await supabase

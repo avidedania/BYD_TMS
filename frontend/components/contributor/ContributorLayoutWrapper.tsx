@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
 import { ActiveProcessTabs } from "@/components/contributor/ActiveProcessTabs";
+import { PendingProcessMarquee } from "@/components/contributor/PendingProcessMarquee";
 import { StopTimerDialog } from "@/components/processes/StopTimerDialog";
 import { getJobProcessDisplayName } from "@/lib/process-display";
 import { toast } from "sonner";
@@ -198,22 +199,26 @@ export function ContributorLayoutWrapper({ children }: ContributorLayoutWrapperP
 
     return (
         <>
-            {/* Active Process Tabs - Fixed at top, visible on all pages when timers are running */}
-            {activeTimers.length > 0 && (
-                <ActiveProcessTabs
-                    activeTimers={activeTimers}
-                    selectedTimerId={null}
-                    onSelectTimer={handleSelectTimer}
-                    onStopTimer={handleStopTimer}
-                    onPauseTimer={handlePauseTimer}
-                    onResumeTimer={handleResumeTimer}
-                    minimized={tabsMinimized}
-                    onToggleMinimize={() => setTabsMinimized(!tabsMinimized)}
-                />
-            )}
+            {/* Shared Sticky Container for Marquee and Active Timer Tabs */}
+            <div className="sticky top-16 z-40 flex flex-col w-full">
+                <PendingProcessMarquee />
+                
+                {activeTimers.length > 0 && (
+                    <ActiveProcessTabs
+                        activeTimers={activeTimers}
+                        selectedTimerId={null}
+                        onSelectTimer={handleSelectTimer}
+                        onStopTimer={handleStopTimer}
+                        onPauseTimer={handlePauseTimer}
+                        onResumeTimer={handleResumeTimer}
+                        minimized={tabsMinimized}
+                        onToggleMinimize={() => setTabsMinimized(!tabsMinimized)}
+                    />
+                )}
+            </div>
             
-            {/* Main content with padding adjustment when tabs are visible */}
-            <div className={activeTimers.length > 0 ? (tabsMinimized ? "pt-10" : "pt-12") : ""}>
+            {/* Main content */}
+            <div>
                 {children}
             </div>
 

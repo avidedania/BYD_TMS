@@ -221,6 +221,7 @@ export default function ProcessesPage() {
                 onClose={() => setDialogOpen(false)}
                 process={selectedProcess}
                 onProcessSaved={fetchProcesses}
+                nextSequenceNumber={processes.length > 0 ? Math.max(...processes.map(p => p.sequence_number || 0)) + 1 : 1}
             />
 
             <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
