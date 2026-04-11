@@ -282,20 +282,30 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-2">
-                                                    <Badge 
+                                                    <Badge
                                                         variant={
-                                                            jp.status === 'completed' ? 'default' : 
-                                                            jp.status === 'in_progress' ? 'secondary' : 
+                                                            jp.status === 'completed' ? 'default' :
+                                                            jp.status === 'in_progress' ? 'secondary' :
                                                             'outline'
-                                                        } 
+                                                        }
                                                         className="text-xs"
                                                     >
                                                         {jp.status.replace(/_/g, ' ')}
                                                     </Badge>
                                                     {jp.assignments && jp.assignments.length > 0 && (
-                                                        <Badge variant="outline" className="text-xs">
-                                                            {jp.assignments.length} assigned
-                                                        </Badge>
+                                                        <div className="flex flex-col items-end gap-1">
+                                                            <div className="flex flex-wrap gap-1 justify-end">
+                                                                {jp.assignments.slice(0, 3).map((a: any) => (
+                                                                    <span key={a.id} className="text-xs bg-muted px-2 py-0.5 rounded-full">
+                                                                        {a.contributor?.full_name || 'Unknown'}
+                                                                    </span>
+                                                                ))}
+                                                                {jp.assignments.length > 3 && (
+                                                                    <span className="text-xs text-muted-foreground">+{jp.assignments.length - 3} more</span>
+                                                                )}
+                                                            </div>
+                                                            <span className="text-[10px] text-muted-foreground">Assigned by Admin</span>
+                                                        </div>
                                                     )}
                                                 </div>
                                             </div>
@@ -324,6 +334,16 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
                                     onUploadComplete={() => setRefreshAttachments(prev => prev + 1)}
                                 />
                             </div>
+                        </div>
+                        <Separator />
+
+                        {/* Job Comments Section */}
+                        <div>
+                            <div className="flex items-center gap-2 mb-4">
+                                <MessageSquare className="h-4 w-4 text-muted-foreground" />
+                                <p className="text-sm font-medium">Comments</p>
+                            </div>
+                            <CommentSection jobId={displayJob.id} />
                         </div>
                         <Separator />
 
@@ -424,6 +444,9 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
                                                                             <span className="text-sm font-medium flex items-center gap-2">
                                                                                 <User className="h-3 w-3 text-muted-foreground" />
                                                                                 {assignment.contributor?.full_name || 'Unknown'}
+                                                                            </span>
+                                                                            <span className="text-[10px] text-muted-foreground">
+                                                                                Assigned by {assignment.assigned_by_name || 'Admin'}
                                                                             </span>
                                                                             <div className="flex items-center gap-2 mt-1">
                                                                                 <div className="w-24 h-2 bg-secondary rounded-full overflow-hidden">

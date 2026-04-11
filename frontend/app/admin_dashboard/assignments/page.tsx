@@ -820,7 +820,8 @@ export default function AssignProcessPage() {
                                         <TableHead className="w-[12%] min-w-0 px-2 py-2 whitespace-nowrap">Contributor</TableHead>
                                         <TableHead className="w-[8%] min-w-0 px-2 py-2 whitespace-nowrap">Job #</TableHead>
                                         <TableHead className="w-[18%] min-w-0 px-2 py-2 whitespace-nowrap">Client / Job</TableHead>
-                                        <TableHead className="w-[14%] min-w-0 px-2 py-2 whitespace-nowrap">Process</TableHead>
+                                        <TableHead className="w-[12%] min-w-0 px-2 py-2 whitespace-nowrap">Process</TableHead>
+                                        <TableHead className="w-[10%] min-w-0 px-2 py-2 whitespace-nowrap">Assigned by</TableHead>
                                         <TableHead className="w-[7%] min-w-0 px-1 py-2 text-center whitespace-nowrap">Priority</TableHead>
                                         <TableHead className="w-[9%] min-w-0 px-1 py-2 text-center whitespace-nowrap">Status</TableHead>
                                         <TableHead className="w-[12%] min-w-0 px-1 py-2 text-center whitespace-nowrap">Progress</TableHead>
@@ -859,8 +860,13 @@ export default function AssignProcessPage() {
                                                     )}
                                                 </div>
                                             </TableCell>
+                                            <TableCell className="py-2 px-3 text-sm">
+                                                <span className="text-muted-foreground">
+                                                    {(assignment as any).assigned_by_name || '-'}
+                                                </span>
+                                            </TableCell>
                                             <TableCell className="py-2 px-3 text-center">
-                                                <Badge 
+                                                <Badge
                                                     variant={(assignment as any).priority === 'high' ? 'destructive' : (assignment as any).priority === 'low' ? 'secondary' : 'outline'}
                                                     className="capitalize text-[10px] px-1.5 py-0 h-5"
                                                 >

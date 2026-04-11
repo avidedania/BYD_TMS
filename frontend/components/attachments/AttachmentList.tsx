@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { File, Download, Trash2, Loader2, Paperclip } from 'lucide-react';
+import { File, Download, Trash2, Loader2, Paperclip, Image } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
@@ -31,6 +31,38 @@ interface AttachmentListProps {
     taskId?: string;
     jobId?: string;
     refreshTrigger?: number; // Prop to trigger refresh
+}
+
+function ImageThumbnail({ storagePath, fileName }: { storagePath: string; fileName: string }) {
+    const [url, setUrl] = useState<string | null>(null);
+    const [thumbLoading, setThumbLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchUrl = async () => {
+            try {
+                const response = await fetch(`/api/admin/attachments/file-url?storage_path=${encodeURIComponent(storagePath)}`);
+                const data = await response.json();
+                if (data.success && data.url) {
+                    setUrl(data.url);
+                }
+            } catch (error) {
+                console.error('Error fetching thumbnail URL:', error);
+            } finally {
+                setThumbLoading(false);
+            }
+        };
+        fetchUrl();
+    }, [storagePath]);
+
+    if (thumbLoading) {
+        return <div className="h-8 w-8 rounded bg-muted animate-pulse" />;
+    }
+
+    if (!url) {
+        return <Image className="h-4 w-4 text-muted-foreground" />;
+    }
+
+    return <img src={url} alt={fileName} className="h-8 w-8 rounded object-cover border" />;
 }
 
 export function AttachmentList({ taskId, jobId, refreshTrigger }: AttachmentListProps) {
@@ -129,9 +161,13 @@ export function AttachmentList({ taskId, jobId, refreshTrigger }: AttachmentList
             {attachments.map((attachment) => (
                 <div key={attachment.id} className="flex items-center justify-between p-3 bg-card border rounded-lg hover:bg-accent/50 transition-colors group">
                     <div className="flex items-center gap-3 overflow-hidden">
-                        <div className="h-8 w-8 rounded bg-primary/10 flex items-center justify-center flex-shrink-0">
-                            <File className="h-4 w-4 text-primary" />
-                        </div>
+                        {attachment.file_type.startsWith('image/') ? (
+                            <ImageThumbnail storagePath={attachment.storage_path} fileName={attachment.file_name} />
+                        ) : (
+                            <div className="h-8 w-8 rounded bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                <File className="h-4 w-4 text-primary" />
+                            </div>
+                        )}
                         <div className="min-w-0">
                             <p className="text-sm font-medium truncate">{attachment.file_name}</p>
                             <p className="text-xs text-muted-foreground space-x-2">

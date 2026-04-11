@@ -25,19 +25,25 @@ export async function DELETE(
         }
 
         // 2. Delete from Storage
-        // Use service role if needed, or rely on RLS (user must be owner). 
-        // Admin might want to delete anyone's file.
-        // For now, let's try with standard client.
-        const { error: storageError } = await supabase
-            .storage
-            .from('attachments')
-            .remove([attachment.storage_path]);
+        // Try both buckets for backwards compatibility (bucket was renamed at some point)
+        const buckets = ['task-attachments', 'attachments'];
+        let storageError: any = null;
+
+        for (const bucket of buckets) {
+            const { error } = await supabase
+                .storage
+                .from(bucket)
+                .remove([attachment.storage_path]);
+
+            if (!error) {
+                storageError = null;
+                break;
+            }
+            storageError = error;
+        }
 
         if (storageError) {
             console.error('Storage delete error:', storageError);
-            // Proceed to delete from DB? or fail?
-            // Often better to clean up DB even if storage fails slightly, or keep both.
-            // Let's fail if storage fails to avoid orphans.
             throw storageError;
         }
 

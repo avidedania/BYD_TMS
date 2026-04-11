@@ -4,7 +4,7 @@
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Loader2, CheckSquare, Search, Filter, Briefcase, Calendar, Info, Circle, CheckCircle2, Clock, Building2, TicketIcon } from "lucide-react";
 import { ProcessDetailsDialog } from "@/components/processes/ProcessDetailsDialog";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,7 @@ export default function ContributorProcessesPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
     const [timeFilter, setTimeFilter] = useState("all_time");
+    const [clientFilter, setClientFilter] = useState("all");
 
     useEffect(() => {
         if (user?.id) {
@@ -87,6 +88,14 @@ export default function ContributorProcessesPage() {
         setIsDetailsOpen(true);
     };
 
+    // Derive unique client list
+    const uniqueClients = useMemo(() => {
+        const names = processes
+            .map(p => p.job?.client?.company_name)
+            .filter(Boolean) as string[];
+        return Array.from(new Set(names)).sort();
+    }, [processes]);
+
     // Filter Logic
     const filteredProcesses = processes.filter(process => {
         const myAssignment = process.assignments?.find((a: any) => a.contributor_id === user?.id);
@@ -102,6 +111,9 @@ export default function ContributorProcessesPage() {
             (process.job?.client?.company_name || '').toLowerCase().includes(searchQuery.toLowerCase());
 
         const matchesStatus = statusFilter === "all" || assignmentStatus === statusFilter;
+
+        const matchesClient = clientFilter === "all" ||
+            process.job?.client?.company_name === clientFilter;
 
         // Time Filter Logic (based on start_date or created_at)
         let matchesTime = true;
@@ -119,7 +131,7 @@ export default function ContributorProcessesPage() {
             }
         }
 
-        return matchesSearch && matchesStatus && matchesTime;
+        return matchesSearch && matchesStatus && matchesTime && matchesClient;
     });
 
     // Grouping Logic by Job
@@ -193,7 +205,22 @@ export default function ContributorProcessesPage() {
                             </SelectContent>
                         </Select>
 
-                        {(searchQuery || statusFilter !== 'all' || timeFilter !== 'all_time') && (
+                        <Select value={clientFilter} onValueChange={setClientFilter}>
+                            <SelectTrigger className="w-[160px] h-9">
+                                <div className="flex items-center gap-2">
+                                    <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+                                    <SelectValue placeholder="Client" />
+                                </div>
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Clients</SelectItem>
+                                {uniqueClients.map(name => (
+                                    <SelectItem key={name} value={name}>{name}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+
+                        {(searchQuery || statusFilter !== 'all' || timeFilter !== 'all_time' || clientFilter !== 'all') && (
                             <Button
                                 variant="ghost"
                                 size="sm"
@@ -201,6 +228,7 @@ export default function ContributorProcessesPage() {
                                     setSearchQuery("");
                                     setStatusFilter("all");
                                     setTimeFilter("all_time");
+                                    setClientFilter("all");
                                 }}
                                 className="h-9 px-3"
                             >
@@ -230,6 +258,7 @@ export default function ContributorProcessesPage() {
                                 setSearchQuery("");
                                 setStatusFilter("all");
                                 setTimeFilter("all_time");
+                                setClientFilter("all");
                             }}
                         >
                             Clear All Filters

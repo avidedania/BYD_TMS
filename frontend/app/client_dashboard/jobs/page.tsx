@@ -353,6 +353,14 @@ export default function ClientJobsPage() {
                             </SelectContent>
                         </Select>
                     </div>
+                    {(searchQuery || jobStatusFilter !== "all") && (
+                        <Button variant="ghost" size="sm" className="w-full h-8 text-xs" onClick={() => {
+                            setSearchQuery("");
+                            setJobStatusFilter("all");
+                        }}>
+                            Clear Filters
+                        </Button>
+                    )}
                 </div>
 
                 <ScrollArea className="flex-1 min-h-0 overflow-auto">
@@ -435,6 +443,14 @@ export default function ClientJobsPage() {
                                 </SelectContent>
                             </Select>
                         </div>
+                        {(processSearchQuery || processStatusFilter !== "all") && (
+                            <Button variant="ghost" size="sm" className="w-full h-8 text-xs" onClick={() => {
+                                setProcessSearchQuery("");
+                                setProcessStatusFilter("all");
+                            }}>
+                                Clear Filters
+                            </Button>
+                        )}
                     </div>
 
                     <ScrollArea className="flex-1 min-h-0 overflow-auto">

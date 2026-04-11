@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { debounce } from "lodash";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, Briefcase, CheckSquare, Clock, BookOpen, ArrowRight, Calendar, User, FileText, TrendingUp } from "lucide-react";
 import { ActivityLogItem } from "@/components/activity/ActivityLogItem";
@@ -37,17 +38,19 @@ export default function AdminDashboardPage() {
         Promise.all([fetchRecentActivity(), fetchStats(), fetchActiveProcesses()]);
     }, []);
 
-    // Real-time data refresh function
-    const refreshData = useCallback(() => {
-        console.log('Realtime update - refreshing admin dashboard');
-        fetchStats();
-        fetchActiveProcesses();
-        fetchRecentActivity();
-    }, []);
+    // Debounced realtime refresh — prevents firing 3 API calls per DB event
+    const debouncedRefreshRef = useRef(
+        debounce(() => {
+            console.log('Realtime update - refreshing admin dashboard');
+            fetchStats();
+            fetchActiveProcesses();
+            fetchRecentActivity();
+        }, 2000)
+    );
 
     // Subscribe to real-time updates
-    useJobProcessesRealtime(refreshData, true);
-    useAssignmentsRealtime(refreshData, true);
+    useJobProcessesRealtime(() => debouncedRefreshRef.current(), true);
+    useAssignmentsRealtime(() => debouncedRefreshRef.current(), true);
 
     const fetchStats = async () => {
         try {
@@ -190,7 +193,7 @@ export default function AdminDashboardPage() {
                                         : "No active processes"}
                                 </CardDescription>
                             </div>
-                            <Link href="/admin_dashboard/processes">
+                            <Link href="/admin_dashboard/assignments">
                                 <Button variant="outline" size="sm" className="gap-2">
                                     View All
                                     <ArrowRight className="h-4 w-4" />
