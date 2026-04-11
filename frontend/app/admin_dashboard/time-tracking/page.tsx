@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Play, Square, Clock, Trash2, Loader2, Eye, BarChart3, Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { Play, Square, Clock, Trash2, Loader2, Eye, BarChart3, Calendar, ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -432,6 +432,19 @@ export default function TimeTrackingPage() {
             .filter(entry => entry.duration_minutes)
             .reduce((sum, entry) => sum + (entry.duration_minutes || 0), 0);
         return formatDuration(total);
+    };
+
+    const getSummaryStats = () => {
+        const filteredEntries = timeEntries.filter(entry => !filterProcess || filterProcess === 'all' || entry.job_process_assignment?.job_process?.process?.name === filterProcess);
+        const totalMinutes = filteredEntries.reduce((sum, entry) => sum + (entry.duration_minutes || 0), 0);
+        const totalSessions = filteredEntries.filter(entry => entry.end_time).length;
+        const estimatedCost = filteredEntries.reduce((sum, entry) => {
+            if (entry.end_time && entry.employee?.hourly_rate) {
+                return sum + calculateCost(entry.duration_minutes, entry.employee.hourly_rate);
+            }
+            return sum;
+        }, 0);
+        return { totalHours: (totalMinutes / 60).toFixed(1), totalSessions, estimatedCost };
     };
 
     const getProcessSessions = (processId: string) => {
@@ -889,6 +902,27 @@ export default function TimeTrackingPage() {
                                             </div>
                                         </div>
 
+                                        {/* Summary Stats Row */}
+                                        {(() => {
+                                            const stats = getSummaryStats();
+                                            return (
+                                                <div className="grid grid-cols-3 gap-4 mb-4">
+                                                    <Card className="p-4 bg-gradient-to-br from-blue-50 to-blue-50/50 dark:from-blue-950/30 dark:to-blue-950/10 border-blue-100 dark:border-blue-900/50">
+                                                        <p className="text-xs text-blue-600 dark:text-blue-400 font-medium mb-1">Total Hours</p>
+                                                        <p className="text-2xl font-bold text-blue-900 dark:text-blue-200">{stats.totalHours}h</p>
+                                                    </Card>
+                                                    <Card className="p-4 bg-gradient-to-br from-purple-50 to-purple-50/50 dark:from-purple-950/30 dark:to-purple-950/10 border-purple-100 dark:border-purple-900/50">
+                                                        <p className="text-xs text-purple-600 dark:text-purple-400 font-medium mb-1">Sessions</p>
+                                                        <p className="text-2xl font-bold text-purple-900 dark:text-purple-200">{stats.totalSessions}</p>
+                                                    </Card>
+                                                    <Card className="p-4 bg-gradient-to-br from-emerald-50 to-emerald-50/50 dark:from-emerald-950/30 dark:to-emerald-950/10 border-emerald-100 dark:border-emerald-900/50">
+                                                        <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mb-1">Est. Cost</p>
+                                                        <p className="text-2xl font-bold text-emerald-900 dark:text-emerald-200">{formatCurrency(stats.estimatedCost)}</p>
+                                                    </Card>
+                                                </div>
+                                            );
+                                        })()}
+
                                         {/* Table Container */}
                                         <div className="rounded-lg border overflow-hidden">
                                             <div className="overflow-x-auto max-h-[65vh]">
@@ -904,7 +938,7 @@ export default function TimeTrackingPage() {
                                                             <TableHead className="min-w-[90px] font-semibold">End</TableHead>
                                                             <TableHead className="min-w-[100px] font-semibold">Duration</TableHead>
                                                             <TableHead className="min-w-[90px] font-semibold">Rate</TableHead>
-                                                            <TableHead className="min-w-[90px] font-semibold">Cost</TableHead>
+                                                            <TableHead className="min-w-[90px] font-semibold text-right">Cost</TableHead>
                                                             <TableHead className="min-w-[150px] font-semibold">Notes</TableHead>
                                                         </TableRow>
                                                     </TableHeader>
@@ -912,7 +946,7 @@ export default function TimeTrackingPage() {
                                                         {timeEntries
                                                             .filter(entry => !filterProcess || filterProcess === 'all' || entry.job_process_assignment?.job_process?.process?.name === filterProcess)
                                                             .map((entry, idx) => (
-                                                                <TableRow key={entry.id} className={idx % 2 === 0 ? "bg-background" : "bg-muted/30"}>
+                                                                <TableRow key={entry.id} className={!entry.end_time ? "bg-amber-50/40 dark:bg-amber-950/20" : "hover:bg-indigo-50/30 dark:hover:bg-indigo-950/20 transition-colors"}>
                                                                     <TableCell className="font-medium py-3">
                                                                         {entry.employee?.full_name || '-'}
                                                                     </TableCell>
@@ -943,13 +977,19 @@ export default function TimeTrackingPage() {
                                                                         {entry.end_time ? (
                                                                             <Badge variant="outline" className="font-medium">{formatDuration(entry.duration_minutes)}</Badge>
                                                                         ) : (
-                                                                            <Badge className="bg-green-100 text-green-800 border-green-300">Running</Badge>
+                                                                            <span className="flex items-center gap-1.5 text-green-700 text-xs font-medium">
+                                                                                <span className="relative flex h-2 w-2">
+                                                                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                                                                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                                                                                </span>
+                                                                                Live
+                                                                            </span>
                                                                         )}
                                                                     </TableCell>
                                                                     <TableCell className="text-sm py-3 whitespace-nowrap">
                                                                         {entry.employee?.hourly_rate ? formatCurrency(entry.employee.hourly_rate) : '-'}
                                                                     </TableCell>
-                                                                    <TableCell className="font-semibold py-3 whitespace-nowrap">
+                                                                    <TableCell className="font-mono text-sm py-3 whitespace-nowrap text-right font-semibold">
                                                                         {entry.end_time && entry.employee?.hourly_rate ? (
                                                                             <span className="text-green-700">{formatCurrency(calculateCost(entry.duration_minutes, entry.employee.hourly_rate))}</span>
                                                                         ) : '-'}

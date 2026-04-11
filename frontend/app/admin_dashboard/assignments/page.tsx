@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,6 +32,25 @@ import { Separator } from "@/components/ui/separator";
 import { useAssignmentsRealtime, useCommentsRealtime, useTimeEntriesRealtime } from "@/hooks/use-realtime-subscription";
 import { getJobProcessDisplayName } from "@/lib/process-display";
 import { cn } from "@/lib/utils";
+
+const AVATAR_COLORS = [
+    "bg-blue-100 text-blue-700",
+    "bg-green-100 text-green-700",
+    "bg-purple-100 text-purple-700",
+    "bg-orange-100 text-orange-700",
+    "bg-rose-100 text-rose-700",
+    "bg-teal-100 text-teal-700",
+];
+
+const getInitials = (name: string) =>
+    name
+        .split(" ")
+        .map((w) => w[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2);
+
+const getAvatarColor = (name: string) => AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
 
 interface Client {
     id: string;
@@ -832,12 +852,24 @@ export default function AssignProcessPage() {
                                 <TableBody>
                                     {filteredAssignments.map((assignment) => (
                                         <TableRow 
-                                            key={assignment.id} 
-                                            className="cursor-pointer hover:bg-muted/50 text-sm"
+                                            key={assignment.id}
+                                            className="cursor-pointer hover:bg-pink-50/40 dark:hover:bg-pink-950/20 transition-colors text-sm"
                                             onClick={() => handleRowClick(assignment)}
                                         >
                                             <TableCell className="max-w-0 py-2 px-2 font-medium" title={assignment.contributor?.full_name || undefined}>
-                                                <span className="block truncate">{assignment.contributor?.full_name || "-"}</span>
+                                                <div className="flex items-center gap-2">
+                                                    <Avatar className="h-6 w-6 shrink-0">
+                                                        <AvatarFallback
+                                                            className={cn(
+                                                                "text-[10px] font-semibold",
+                                                                getAvatarColor(assignment.contributor?.full_name || "")
+                                                            )}
+                                                        >
+                                                            {getInitials(assignment.contributor?.full_name || "")}
+                                                        </AvatarFallback>
+                                                    </Avatar>
+                                                    <span className="block truncate">{assignment.contributor?.full_name || "-"}</span>
+                                                </div>
                                             </TableCell>
                                             <TableCell className="py-2 px-3 font-mono text-xs whitespace-nowrap text-muted-foreground">
                                                 {assignment.job_process?.job?.job_number || '-'}
@@ -862,7 +894,11 @@ export default function AssignProcessPage() {
                                             </TableCell>
                                             <TableCell className="py-2 px-3 text-sm">
                                                 <span className="text-muted-foreground">
-                                                    {(assignment as any).assigned_by_name || '-'}
+                                                    {(assignment as any).assigned_by_name ? (
+                                                        (assignment as any).assigned_by_name
+                                                    ) : (
+                                                        <span className="italic">Admin</span>
+                                                    )}
                                                 </span>
                                             </TableCell>
                                             <TableCell className="py-2 px-3 text-center">
@@ -875,7 +911,6 @@ export default function AssignProcessPage() {
                                             </TableCell>
                                             <TableCell className="py-2 px-3 text-center">
                                                 <Badge variant={getStatusBadgeVariant(assignment.status)} className="capitalize text-[10px] px-1.5 py-0 h-5">
-                                                    <span className={`w-1.5 h-1.5 rounded-full mr-1 ${getStatusColor(assignment.status)}`}></span>
                                                     {assignment.status === 'in_progress' ? 'Active' : assignment.status === 'completed' ? 'Done' : assignment.status}
                                                 </Badge>
                                             </TableCell>

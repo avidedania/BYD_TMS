@@ -5,8 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
-import { NotificationBell } from "@/components/notifications/NotificationBell";
 import {
     LayoutDashboard,
     Users,
@@ -14,157 +12,83 @@ import {
     CheckSquare,
     Menu,
     X,
-    ChevronDown,
-    ChevronRight,
-    LogOut,
     Settings,
     Clock,
+    Activity,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 
-interface NavItem {
-    title: string;
-    href?: string;
-    icon: React.ElementType;
-    children?: NavItem[];
-}
+type SidebarItem =
+    | { type: "link"; title: string; href: string; icon: React.ElementType }
+    | { type: "group"; label: string };
 
-const navItems: NavItem[] = [
+const sidebarItems: SidebarItem[] = [
     {
+        type: "link",
         title: "Dashboard",
         href: "/admin_dashboard",
         icon: LayoutDashboard,
     },
+    { type: "group", label: "Users" },
     {
-        title: "Users",
+        type: "link",
+        title: "Contributors",
+        href: "/admin_dashboard/employees",
         icon: Users,
-        children: [
-            {
-                title: "Contributors",
-                href: "/admin_dashboard/employees",
-                icon: Users,
-            },
-            {
-                title: "Clients",
-                href: "/admin_dashboard/clients",
-                icon: Briefcase,
-            },
-        ],
     },
     {
+        type: "link",
+        title: "Clients",
+        href: "/admin_dashboard/clients",
+        icon: Briefcase,
+    },
+    { type: "group", label: "Work" },
+    {
+        type: "link",
         title: "Jobs",
         href: "/admin_dashboard/jobs",
         icon: Briefcase,
     },
-
     {
+        type: "link",
         title: "Processes",
         href: "/admin_dashboard/processes",
         icon: Settings,
     },
     {
+        type: "link",
         title: "Assigned Processes",
         href: "/admin_dashboard/assignments",
         icon: Users,
     },
+    { type: "group", label: "Reports" },
     {
+        type: "link",
         title: "Time Tracking",
         href: "/admin_dashboard/time-tracking",
         icon: Clock,
+    },
+    {
+        type: "link",
+        title: "Activity Log",
+        href: "/admin_dashboard/activity",
+        icon: Activity,
     },
 ];
 
 export function AdminSidebar() {
     const pathname = usePathname();
-    const router = useRouter();
     const { canAssignWork } = useAuth();
     const [isMobileOpen, setIsMobileOpen] = useState(false);
-    const [expandedItems, setExpandedItems] = useState<string[]>(["Users"]);
 
-    const navItemsFiltered = useMemo(
-        () => navItems.filter((item) => item.title !== "Assigned Processes" || canAssignWork),
+    const itemsFiltered = useMemo(
+        () =>
+            sidebarItems.filter(
+                (item) =>
+                    !(item.type === "link" && item.title === "Assigned Processes" && !canAssignWork)
+            ),
         [canAssignWork]
     );
-
-    const toggleExpanded = (title: string) => {
-        setExpandedItems((prev) =>
-            prev.includes(title) ? prev.filter((item) => item !== title) : [...prev, title]
-        );
-    };
-
-    const handleLogout = async () => {
-        const supabase = createClient();
-        await supabase.auth.signOut();
-        router.push("/login");
-    };
-
-    const NavLink = ({ item }: { item: NavItem }) => {
-        const isActive = pathname === item.href;
-        const isExpanded = expandedItems.includes(item.title);
-        const hasChildren = item.children && item.children.length > 0;
-
-        if (hasChildren) {
-            return (
-                <div>
-                    <button
-                        onClick={() => toggleExpanded(item.title)}
-                        className={cn(
-                            "w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors",
-                            "hover:bg-accent hover:text-accent-foreground"
-                        )}
-                    >
-                        <div className="flex items-center gap-3">
-                            <item.icon className="h-4 w-4" />
-                            <span>{item.title}</span>
-                        </div>
-                        {isExpanded ? (
-                            <ChevronDown className="h-4 w-4" />
-                        ) : (
-                            <ChevronRight className="h-4 w-4" />
-                        )}
-                    </button>
-                    {isExpanded && (
-                        <div className="ml-4 mt-1 space-y-1">
-                            {item.children?.map((child) => (
-                                <Link
-                                    key={child.href}
-                                    href={child.href!}
-                                    onClick={() => setIsMobileOpen(false)}
-                                    className={cn(
-                                        "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
-                                        pathname === child.href
-                                            ? "bg-primary text-primary-foreground"
-                                            : "hover:bg-accent hover:text-accent-foreground"
-                                    )}
-                                >
-                                    <child.icon className="h-4 w-4" />
-                                    <span>{child.title}</span>
-                                </Link>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            );
-        }
-
-        return (
-            <Link
-                href={item.href!}
-                onClick={() => setIsMobileOpen(false)}
-                className={cn(
-                    "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
-                    isActive
-                        ? "bg-primary text-primary-foreground"
-                        : "hover:bg-accent hover:text-accent-foreground"
-                )}
-            >
-                <item.icon className="h-4 w-4" />
-                <span>{item.title}</span>
-            </Link>
-        );
-    };
 
     return (
         <>
@@ -209,10 +133,37 @@ export function AdminSidebar() {
                     </div>
 
                     {/* Navigation */}
-                    <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-                        {navItemsFiltered.map((item) => (
-                            <NavLink key={item.title} item={item} />
-                        ))}
+                    <nav className="flex-1 p-4 overflow-y-auto">
+                        {itemsFiltered.map((item, index) => {
+                            if (item.type === "group") {
+                                return (
+                                    <p
+                                        key={`group-${index}`}
+                                        className="text-xs uppercase tracking-wide text-muted-foreground px-2 pt-4 pb-1"
+                                    >
+                                        {item.label}
+                                    </p>
+                                );
+                            }
+
+                            const isActive = pathname === item.href;
+                            return (
+                                <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    onClick={() => setIsMobileOpen(false)}
+                                    className={cn(
+                                        "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+                                        isActive
+                                            ? "bg-primary text-primary-foreground"
+                                            : "hover:bg-accent hover:text-accent-foreground"
+                                    )}
+                                >
+                                    <item.icon className="h-4 w-4" />
+                                    <span>{item.title}</span>
+                                </Link>
+                            );
+                        })}
                     </nav>
 
                     {/* Footer - Removed redundant logout (present in Header) */}

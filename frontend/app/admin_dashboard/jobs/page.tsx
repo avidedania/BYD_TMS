@@ -36,13 +36,21 @@ interface Job {
 }
 
 
+interface Client {
+    id: string;
+    full_name: string;
+    company_name?: string;
+}
+
 export default function JobsPage() {
     const { toast } = useToast();
     const [jobs, setJobs] = useState<Job[]>([]);
+    const [clients, setClients] = useState<Client[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
     const [priorityFilter, setPriorityFilter] = useState("all");
+    const [clientFilter, setClientFilter] = useState("all");
     const [currentPage, setCurrentPage] = useState(1);
     const [totalCount, setTotalCount] = useState(0);
 
@@ -54,6 +62,18 @@ export default function JobsPage() {
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [selectedJob, setSelectedJob] = useState<Job | null>(null);
 
+    const fetchClients = async () => {
+        try {
+            const response = await fetch("/api/clients");
+            const data = await response.json();
+            if (data.success) {
+                setClients(data.data || []);
+            }
+        } catch (error) {
+            console.error("Failed to fetch clients:", error);
+        }
+    };
+
     const fetchJobs = async (page: number = 1) => {
         setLoading(true);
         try {
@@ -61,6 +81,7 @@ export default function JobsPage() {
             if (search) params.append("search", search);
             if (statusFilter !== "all") params.append("status", statusFilter);
             if (priorityFilter !== "all") params.append("priority", priorityFilter);
+            if (clientFilter !== "all") params.append("client_id", clientFilter);
             params.append("limit", PAGE_SIZE.toString());
             params.append("page", page.toString());
 
@@ -93,10 +114,14 @@ export default function JobsPage() {
     );
 
     useEffect(() => {
+        fetchClients();
+    }, []);
+
+    useEffect(() => {
         // Reset to page 1 when filters change, then debounce the fetch
         setCurrentPage(1);
         debouncedFetchRef.current(1);
-    }, [search, statusFilter, priorityFilter]);
+    }, [search, statusFilter, priorityFilter, clientFilter]);
 
     const handleDelete = async (jobId: string) => {
         try {
@@ -206,11 +231,26 @@ export default function JobsPage() {
                             </SelectContent>
                         </Select>
 
-                        {(search || statusFilter !== "all" || priorityFilter !== "all") && (
+                        <Select value={clientFilter} onValueChange={setClientFilter}>
+                            <SelectTrigger className="w-full sm:w-[180px]">
+                                <SelectValue placeholder="Client" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Clients</SelectItem>
+                                {clients.map((client) => (
+                                    <SelectItem key={client.id} value={client.id}>
+                                        {client.company_name || client.full_name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+
+                        {(search || statusFilter !== "all" || priorityFilter !== "all" || clientFilter !== "all") && (
                             <Button variant="ghost" size="sm" onClick={() => {
                                 setSearch("");
                                 setStatusFilter("all");
                                 setPriorityFilter("all");
+                                setClientFilter("all");
                             }} className="h-10 px-3">
                                 Clear
                             </Button>
@@ -251,7 +291,7 @@ export default function JobsPage() {
                                         {jobs.map((job) => (
                                             <TableRow
                                                 key={job.id}
-                                                className="cursor-pointer hover:bg-muted/50"
+                                                className="cursor-pointer hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition-colors"
                                                 onClick={() => {
                                                     setSelectedJob(job);
                                                     setIsDetailsOpen(true);
@@ -283,7 +323,7 @@ export default function JobsPage() {
                                                 <TableCell className="px-1 py-2 align-middle">
                                                     {job.completion_percent != null ? (
                                                         <div className="flex min-w-0 items-center gap-1">
-                                                            <Progress value={job.completion_percent} className="h-2 w-8 flex-shrink-0 sm:w-12" />
+                                                            <Progress value={job.completion_percent} className="h-1.5 w-8 flex-shrink-0 sm:w-12" />
                                                             <span className="text-xs font-medium tabular-nums sm:text-sm">{job.completion_percent}%</span>
                                                         </div>
                                                     ) : (
@@ -325,7 +365,7 @@ export default function JobsPage() {
                             </div>
 
                             {/* Pagination Controls */}
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-end gap-4">
                                 <div className="text-sm text-muted-foreground">
                                     Page {currentPage} of {Math.ceil(totalCount / PAGE_SIZE)} • {totalCount} total jobs
                                 </div>
