@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service'
 import { canUserAssignWork } from '@/lib/user-type'
+import { recordApiMetric } from '@/lib/metrics'
+import { getContributorColumnName } from '@/lib/job-process-assignments'
 
 const createJobSchema = z.object({
     job_name: z.string().min(1, 'Job name is required'),
@@ -22,9 +24,28 @@ const createJobSchema = z.object({
     process_ids: z.array(z.string().uuid()).optional(),
 })
 
+async function getProcessColumnName(supabase: any): Promise<'process_lookup_id' | 'process_id'> {
+    const { error } = await supabase
+        .from('job_processes')
+        .select('process_lookup_id')
+        .limit(1)
+    if (error && (error.code === '42703' || error.message?.includes('process_lookup_id'))) {
+        return 'process_id'
+    }
+    return 'process_lookup_id'
+}
+
 // GET /api/jobs
 export async function GET(request: Request) {
+    const startedAt = Date.now()
     try {
+        // 🔴 CRITICAL: Add authentication check
+        const authClient = await createClient()
+        const { data: { user }, error: authError } = await authClient.auth.getUser()
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+        }
+
         const { searchParams } = new URL(request.url)
         const search = searchParams.get('search') || ''
         const client_id = searchParams.get('client_id') || ''
@@ -34,38 +55,45 @@ export async function GET(request: Request) {
         const includeAssignments = searchParams.get('include_assignments') === 'true'
 
         const supabase = createServiceRoleClient()
+        const processColumn = await getProcessColumnName(supabase)
+        const contributorColumn = await getContributorColumnName(supabase)
 
-        const page = parseInt(searchParams.get('page') || '1')
-        const limit = parseInt(searchParams.get('limit') || '100')
+        const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
+        const limit = Math.min(200, Math.max(1, parseInt(searchParams.get('limit') || '100', 10)))
         const offset = (page - 1) * limit
 
-        // First, fetch jobs with client info
-        let query = supabase
-            .from('jobs')
-            .select(`
-                *,
-                client:clients(id, full_name, company_name)
-            `, { count: 'exact' })
-            .order('created_at', { ascending: false })
-            .range(offset, offset + limit - 1)
+        const fullJobsSelect = `
+            id, job_number, job_name, description, client_id, start_date, end_date, status, priority,
+            brand, medium, size, quantity, cta, mandates, created_at, updated_at,
+            client:clients(id, full_name, company_name)
+        `
+        const legacyJobsSelect = `
+            id, job_number, job_name, description, client_id, start_date, end_date, status, priority,
+            brand, medium, size, quantity, created_at, updated_at,
+            client:clients(id, full_name, company_name)
+        `
 
-        if (search) {
-            query = query.or(`job_name.ilike.%${search}%,job_number.ilike.%${search}%`)
+        const buildJobsQuery = (selectClause: string) => {
+            let q = supabase
+                .from('jobs')
+                .select(selectClause, { count: 'exact' })
+                .order('created_at', { ascending: false })
+                .range(offset, offset + limit - 1)
+            if (search) q = q.or(`job_name.ilike.%${search}%,job_number.ilike.%${search}%`)
+            if (client_id) q = q.eq('client_id', client_id)
+            if (status) q = q.eq('status', status)
+            if (priority) q = q.eq('priority', priority)
+            return q
         }
 
-        if (client_id) {
-            query = query.eq('client_id', client_id)
+        let { data: jobs, error, count } = await buildJobsQuery(fullJobsSelect)
+        if (error && error.code === '42703') {
+            // Backward compatibility for DBs that do not yet have cta/mandates columns.
+            const fallback = await buildJobsQuery(legacyJobsSelect)
+            jobs = fallback.data
+            error = fallback.error
+            count = fallback.count
         }
-
-        if (status) {
-            query = query.eq('status', status)
-        }
-
-        if (priority) {
-            query = query.eq('priority', priority)
-        }
-
-        const { data: jobs, error, count } = await query
 
         if (error) {
             console.error('Error fetching jobs:', error)
@@ -119,7 +147,11 @@ export async function GET(request: Request) {
             // Fetch all job_processes for these jobs
             const { data: allJobProcesses, error: jpError } = await supabase
                 .from('job_processes')
-                .select('*')
+                .select(
+                    processColumn === 'process_lookup_id'
+                        ? 'id, job_id, process_lookup_id, status, is_revision, revision_number, revision_of_job_process_id, created_at, updated_at'
+                        : 'id, job_id, process_id, status, is_revision, revision_number, revision_of_job_process_id, created_at, updated_at'
+                )
                 .in('job_id', jobIds)
             
             if (jpError) {
@@ -160,7 +192,11 @@ export async function GET(request: Request) {
                 
                 const { data: allAssignments, error: assignError } = await supabase
                     .from('job_process_assignments')
-                    .select('*')
+                    .select(
+                        contributorColumn === 'employee_id'
+                            ? 'id, job_process_id, employee_id, status, progress, priority, start_date, end_date, created_at, updated_at'
+                            : 'id, job_process_id, contributor_id, status, progress, priority, start_date, end_date, created_at, updated_at'
+                    )
                     .in('job_process_id', jpIds)
                 
                 if (assignError) {
@@ -232,16 +268,32 @@ export async function GET(request: Request) {
             }))
         }
 
-        return NextResponse.json({
+        const responseBody = {
             success: true,
             data: enrichedJobs,
             total: count || 0,
             page,
             limit,
             totalPages: Math.ceil((count || 0) / limit)
+        }
+        await recordApiMetric({
+            endpoint: '/api/jobs',
+            method: 'GET',
+            status_code: 200,
+            duration_ms: Date.now() - startedAt,
+            row_count: enrichedJobs.length,
+            payload_bytes: JSON.stringify(responseBody).length,
         })
+        return NextResponse.json(responseBody)
     } catch (error: any) {
         console.error('Error fetching jobs:', error)
+        await recordApiMetric({
+            endpoint: '/api/jobs',
+            method: 'GET',
+            status_code: 500,
+            duration_ms: Date.now() - startedAt,
+            error: error?.message,
+        })
         return NextResponse.json(
             { success: false, error: error.message },
             { status: 500 }

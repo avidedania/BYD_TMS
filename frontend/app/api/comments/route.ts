@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { createServiceRoleClient } from "@/lib/supabase/service";
 import { ActivityLogger, getCurrentUserInfo } from "@/lib/activity-logger";
 import { createNotifications } from "@/lib/notifications";
 
@@ -28,13 +27,14 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        // Check if we have a Supabase session, otherwise use service role client
         const { data: { user } } = await supabase.auth.getUser();
-        let dbClient = supabase;
-        
         if (!user) {
-            dbClient = createServiceRoleClient();
+            return NextResponse.json(
+                { success: false, error: "Unauthorized" },
+                { status: 401 }
+            );
         }
+        const dbClient = supabase;
 
         let query = dbClient
             .from("comments")
@@ -117,31 +117,15 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        // Get current user - try Supabase Auth first, then fallback to header
-        let userId: string | null = null;
-        const { data: { user }, error: userError } = await supabase.auth.getUser();
-        
-        if (user) {
-            userId = user.id;
-        } else {
-            // Fallback: try to get user ID from header (for custom auth)
-            const userIdHeader = request.headers.get("x-user-id");
-            if (userIdHeader) {
-                userId = userIdHeader;
-            }
-        }
-
-        if (!userId) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
             return NextResponse.json(
                 { success: false, error: "Unauthorized" },
                 { status: 401 }
             );
         }
-
-        let dbClient = supabase;
-        if (!user) {
-            dbClient = createServiceRoleClient();
-        }
+        const userId = user.id;
+        const dbClient = supabase;
 
         // Determine user type and name
         let userName = "Unknown User";

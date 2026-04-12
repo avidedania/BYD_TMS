@@ -227,6 +227,18 @@ export function AddEditJobDialog({
         setError("");
         setLoading(true);
 
+        // Validation
+        if (!formData.job_name.trim()) {
+            setError("Job name is required.");
+            setLoading(false);
+            return;
+        }
+        if (!isEdit && !formData.client_id) {
+            setError("Please select a client.");
+            setLoading(false);
+            return;
+        }
+
         try {
             const url = isEdit ? `/api/jobs/${job.id}` : "/api/jobs";
             const method = isEdit ? "PUT" : "POST";

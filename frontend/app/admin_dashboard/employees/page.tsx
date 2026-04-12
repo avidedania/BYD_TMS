@@ -20,12 +20,15 @@ import {
 } from "@/components/ui/table";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { AddEditEmployeeDialog } from "@/components/employees/AddEditEmployeeDialog";
 import { EmployeeDetailsDialog } from "@/components/employees/EmployeeDetailsDialog";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
 import { Pencil, Trash2, Plus, Search, Loader2 } from "lucide-react";
 import { ExportButton } from "@/components/export/ExportButton";
+import { cn } from "@/lib/utils";
+import { getInitials, getAvatarColor } from "@/lib/avatar-utils";
 
 interface Employee {
     id: string;
@@ -33,9 +36,11 @@ interface Employee {
     full_name: string;
     phone?: string;
     department: string;
+    hourly_rate?: number;
     is_active: boolean;
     created_at: string;
 }
+
 
 export default function EmployeesPage() {
     const { toast } = useToast();
@@ -44,6 +49,7 @@ export default function EmployeesPage() {
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState("");
     const [departmentFilter, setDepartmentFilter] = useState("all");
+    const [statusFilter, setStatusFilter] = useState("all");
 
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -59,10 +65,14 @@ export default function EmployeesPage() {
             if (departmentFilter !== "all") params.append("department", departmentFilter);
 
             const response = await fetch(`/api/employees?${params.toString()}`);
+            if (!response.ok) {
+                throw new Error(`API error: ${response.status} ${response.statusText}`);
+            }
+
             const data = await response.json();
 
             if (data.success) {
-                setEmployees(data.data);
+                setEmployees(data.data || []);
             } else {
                 throw new Error(data.error);
             }
@@ -79,7 +89,7 @@ export default function EmployeesPage() {
 
     useEffect(() => {
         fetchEmployees();
-    }, [search, departmentFilter]);
+    }, [search, departmentFilter, statusFilter]);
 
     const handleDelete = async () => {
         if (!selectedEmployee) return;
@@ -112,6 +122,14 @@ export default function EmployeesPage() {
 
     // Get unique departments for filter
     const departments = Array.from(new Set(employees.map((e) => e.department))).filter(Boolean);
+
+    // Filter employees by status
+    const filteredEmployees = employees.filter((e) => {
+        if (statusFilter === "all") return true;
+        if (statusFilter === "active") return e.is_active;
+        if (statusFilter === "inactive") return !e.is_active;
+        return true;
+    });
 
     return (
         <div className="p-4 sm:p-6 lg:p-8 space-y-6">
@@ -163,6 +181,17 @@ export default function EmployeesPage() {
                             </SelectContent>
                         </Select>
 
+                        <Select value={statusFilter} onValueChange={setStatusFilter}>
+                            <SelectTrigger className="w-full sm:w-[130px]">
+                                <SelectValue placeholder="All Status" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Status</SelectItem>
+                                <SelectItem value="active">Active</SelectItem>
+                                <SelectItem value="inactive">Inactive</SelectItem>
+                            </SelectContent>
+                        </Select>
+
                     </div>
 
                     {/* Table */}
@@ -170,7 +199,7 @@ export default function EmployeesPage() {
                         <div className="flex items-center justify-center py-12">
                             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                         </div>
-                    ) : employees.length === 0 ? (
+                    ) : filteredEmployees.length === 0 ? (
                         <div className="text-center py-12">
                             <p className="text-muted-foreground">No contributors found</p>
                             <Button
@@ -190,22 +219,48 @@ export default function EmployeesPage() {
                                         <TableHead>Name</TableHead>
                                         <TableHead>Email</TableHead>
                                         <TableHead>Department</TableHead>
+                                        <TableHead>Rate/hr</TableHead>
+                                        <TableHead>Status</TableHead>
                                         <TableHead className="text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {employees.map((employee) => (
+                                    {filteredEmployees.map((employee) => (
                                         <TableRow
                                             key={employee.id}
-                                            className="cursor-pointer hover:bg-muted/50"
+                                            className="cursor-pointer hover:bg-green-50/40 dark:hover:bg-green-950/20 transition-colors"
                                             onClick={() => {
                                                 setSelectedEmployee(employee);
                                                 setIsDetailsOpen(true);
                                             }}
                                         >
-                                            <TableCell className="font-medium">{employee.full_name}</TableCell>
+                                            <TableCell className="font-medium">
+                                                <div className="flex items-center gap-2">
+                                                    <Avatar className="h-8 w-8 shrink-0">
+                                                        <AvatarFallback
+                                                            className={cn(
+                                                                "text-xs font-semibold",
+                                                                getAvatarColor(employee.full_name)
+                                                            )}
+                                                        >
+                                                            {getInitials(employee.full_name)}
+                                                        </AvatarFallback>
+                                                    </Avatar>
+                                                    <span>{employee.full_name}</span>
+                                                </div>
+                                            </TableCell>
                                             <TableCell>{employee.email}</TableCell>
                                             <TableCell>{employee.department}</TableCell>
+                                            <TableCell className="font-mono text-sm">
+                                                ₹{employee.hourly_rate ?? "—"}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge
+                                                    variant={employee.is_active ? "default" : "secondary"}
+                                                >
+                                                    {employee.is_active ? "Active" : "Inactive"}
+                                                </Badge>
+                                            </TableCell>
                                             <TableCell className="text-right">
                                                 <div className="flex justify-end gap-2">
                                                     <Button

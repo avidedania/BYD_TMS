@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, MouseEvent } from "react";
+import { useState, useEffect, useCallback, MouseEvent, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -52,6 +52,7 @@ import { SubmitProcessDialog } from "@/components/processes/SubmitProcessDialog"
 import { useJobProcessesRealtime, useCommentsRealtime, useTimeEntriesRealtime } from "@/hooks/use-realtime-subscription";
 import { getJobProcessDisplayName } from "@/lib/process-display";
 import { ProcessAttachmentsTrigger } from "@/components/processes/ProcessAttachmentsTrigger";
+import { getProcessStatusBadgeVariant, getStatusBorderColor, formatStatusLabel } from "@/lib/status-utils";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -135,6 +136,7 @@ export default function AssignedProcessesPage() {
     const [statusFilter, setStatusFilter] = useState("all");
     const [priorityFilter, setPriorityFilter] = useState("all");
     const [jobFilter, setJobFilter] = useState("all");
+    const [clientFilter, setClientFilter] = useState("all");
     const [overdueFilter, setOverdueFilter] = useState(false);
     
     // Comments
@@ -705,31 +707,40 @@ export default function AssignedProcessesPage() {
         ).values()
     ).sort((a, b) => a.display.localeCompare(b.display));
 
+    // Derive unique client list
+    const uniqueClients = useMemo(() => {
+        const names = processes
+            .map(p => p.job?.client?.company_name)
+            .filter(Boolean) as string[];
+        return Array.from(new Set(names)).sort();
+    }, [processes]);
+
     // Filter processes
     const filteredProcesses = processes.filter(process => {
         const myAssignment = getMyAssignment(process);
         const status = myAssignment?.status || 'pending';
         const priority = myAssignment?.priority || 'medium';
-        
-        const matchesSearch = 
+
+        const matchesSearch =
             (getJobProcessDisplayName(process.process?.name ?? '', { isRevision: process.is_revision, revisionNumber: process.revision_number })).toLowerCase().includes(searchQuery.toLowerCase()) ||
             (process.job?.job_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
             (process.job?.job_number || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
             (process.job?.client?.company_name || '').toLowerCase().includes(searchQuery.toLowerCase());
-        
+
         const matchesStatus = statusFilter === 'all' || status === statusFilter;
         const matchesPriority = priorityFilter === 'all' || priority === priorityFilter;
         const matchesJob = jobFilter === 'all' || process.job?.id === jobFilter;
-        
+        const matchesClient = clientFilter === 'all' || process.job?.client?.company_name === clientFilter;
+
         // Overdue filter: check if due date has passed and process is not completed
         const matchesOverdue = !overdueFilter || (
-            process.due_date && 
-            new Date(process.due_date) < new Date() && 
-            status !== 'completed' && 
+            process.due_date &&
+            new Date(process.due_date) < new Date() &&
+            status !== 'completed' &&
             (myAssignment?.progress || 0) < 100
         );
-        
-        return matchesSearch && matchesStatus && matchesPriority && matchesJob && matchesOverdue;
+
+        return matchesSearch && matchesStatus && matchesPriority && matchesJob && matchesClient && matchesOverdue;
     });
 
     const assignmentTimestampMs = (iso?: string) => {
@@ -759,9 +770,9 @@ export default function AssignedProcessesPage() {
     const selectedAssignment = selectedProcess ? getMyAssignment(selectedProcess) : null;
 
     return (
-        <div className="flex -m-6 h-[calc(100vh-2rem)]">
+        <div className="flex flex-col lg:flex-row -m-4 sm:-m-6 h-auto lg:h-[calc(100vh-2rem)]">
             {/* Process List Sidebar */}
-            <div className="w-80 border-r bg-card flex flex-col">
+            <div className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r bg-card flex flex-col">
                 {/* Search & Filters Header */}
                 <div className="p-4 border-b space-y-3">
                     <div className="relative">
@@ -815,6 +826,36 @@ export default function AssignedProcessesPage() {
                                 ))}
                             </SelectContent>
                         </Select>
+
+                        <Select value={clientFilter} onValueChange={setClientFilter}>
+                            <SelectTrigger className="h-8 text-xs flex-1 min-w-[140px]">
+                                <SelectValue placeholder="Client" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Clients</SelectItem>
+                                {uniqueClients.map(name => (
+                                    <SelectItem key={name} value={name}>{name}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+
+                        {(searchQuery || statusFilter !== 'all' || priorityFilter !== 'all' || jobFilter !== 'all' || clientFilter !== 'all' || overdueFilter) && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 text-xs"
+                                onClick={() => {
+                                    setSearchQuery("");
+                                    setStatusFilter("all");
+                                    setPriorityFilter("all");
+                                    setJobFilter("all");
+                                    setClientFilter("all");
+                                    setOverdueFilter(false);
+                                }}
+                            >
+                                Clear
+                            </Button>
+                        )}
                     </div>
                 </div>
 
@@ -844,15 +885,16 @@ export default function AssignedProcessesPage() {
                                         href={buildProcessUrl(process.id)}
                                         onClick={(event) => handleProcessLinkClick(event, process)}
                                         className={cn(
-                                            "block p-3 rounded-lg cursor-pointer transition-all mb-1 border",
-                                            isSelected 
-                                                ? "bg-muted border-border" 
+                                            "block p-3 rounded-lg cursor-pointer transition-all mb-2 border-l-4",
+                                            isSelected
+                                                ? "bg-muted border-border border-l-primary"
                                                 : "hover:bg-muted/50 border-transparent",
-                                            hasActiveTimer && "border-red-300 dark:border-red-800 bg-red-50/50 dark:bg-red-900/10"
+                                            hasActiveTimer && "bg-red-50/50 dark:bg-red-900/10 border-l-red-500",
+                                            !hasActiveTimer && `border-l-muted-foreground`
                                         )}
                                     >
-                                        <div className="flex items-center gap-3">
-                                            <div className="relative">
+                                        <div className="flex items-start gap-3">
+                                            <div className="relative mt-0.5">
                                                 {hasActiveTimer ? (
                                                     <div className="relative">
                                                         <Clock className="h-4 w-4 text-red-500" />
@@ -863,22 +905,40 @@ export default function AssignedProcessesPage() {
                                                 )}
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <p className="font-medium text-sm truncate">
+                                                <p className="font-semibold text-sm truncate">
                                                     {getJobProcessDisplayName(process.process?.name ?? 'Process', { isRevision: process.is_revision, revisionNumber: process.revision_number })}
                                                 </p>
-                                                <div className="mt-0.5 space-y-0.5">
+                                                <div className="mt-1 space-y-1">
+                                                    {process.job?.client?.company_name ? (
+                                                        <p className="text-xs font-medium text-primary truncate">
+                                                            {process.job.client.company_name}
+                                                        </p>
+                                                    ) : null}
                                                     {process.job?.job_number ? (
                                                         <p className="text-xs font-mono text-muted-foreground truncate">
                                                             {process.job.job_number}
                                                         </p>
                                                     ) : null}
-                                                    <p className="text-xs text-muted-foreground truncate">
-                                                        {process.job?.job_name || '—'}
-                                                    </p>
+                                                    <div className="flex items-center gap-2 flex-wrap">
+                                                        {myAssignment?.priority && (
+                                                            <Badge
+                                                                variant={myAssignment.priority === 'high' ? 'destructive' : myAssignment.priority === 'medium' ? 'default' : 'secondary'}
+                                                                className="text-[10px] px-1.5 py-0"
+                                                            >
+                                                                {formatStatusLabel(myAssignment.priority)}
+                                                            </Badge>
+                                                        )}
+                                                        <Badge
+                                                            variant={getProcessStatusBadgeVariant(myAssignment?.status || 'pending')}
+                                                            className="text-[10px] px-1.5 py-0"
+                                                        >
+                                                            {formatStatusLabel(myAssignment?.status || 'pending')}
+                                                        </Badge>
+                                                    </div>
                                                 </div>
                                             </div>
                                             {hasActiveTimer && (
-                                                <Badge variant="destructive" className="text-xs px-1.5 py-0">
+                                                <Badge variant="destructive" className="text-xs px-1.5 py-0 flex-shrink-0">
                                                     <Clock className="h-3 w-3 mr-0.5" />
                                                     Active
                                                 </Badge>
@@ -888,7 +948,6 @@ export default function AssignedProcessesPage() {
                                                 hasAttachments={Boolean(process.has_attachments)}
                                                 attachmentCount={process.attachment_count}
                                             />
-                                            <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                                         </div>
                                     </Link>
                                 );

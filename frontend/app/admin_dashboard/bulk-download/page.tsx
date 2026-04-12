@@ -7,9 +7,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Download, Loader2, Calendar, Briefcase, FileText, Folder, ChevronDown, ChevronRight, Image, File, FileVideo, FileAudio } from "lucide-react";
+import { Download, Loader2, Calendar, Briefcase, FileText, Folder, ChevronDown, ChevronRight, Image, File, FileVideo, FileAudio, Building2 } from "lucide-react";
 import { format } from "date-fns";
 import { ScrollArea } from "@/components/ui/scroll-area";
+
+interface Client {
+    id: string;
+    full_name: string;
+    company_name?: string;
+}
 
 interface Job {
     id: string;
@@ -41,10 +47,12 @@ interface AttachmentDetail {
 export default function BulkDownloadPage() {
     const { toast } = useToast();
     const [jobs, setJobs] = useState<Job[]>([]);
+    const [clients, setClients] = useState<Client[]>([]);
     const [loadingJobs, setLoadingJobs] = useState(true);
     const [loadingPreview, setLoadingPreview] = useState(false);
     const [downloading, setDownloading] = useState(false);
 
+    const [selectedClientId, setSelectedClientId] = useState<string>("all");
     const [selectedJobId, setSelectedJobId] = useState<string>("all");
     const [dateFrom, setDateFrom] = useState<string>("");
     const [dateTo, setDateTo] = useState<string>("");
@@ -58,23 +66,31 @@ export default function BulkDownloadPage() {
     const [attachmentDetails, setAttachmentDetails] = useState<Record<string, AttachmentDetail[]>>({});
     const [loadingDetails, setLoadingDetails] = useState<Record<string, boolean>>({});
 
-    // Fetch all jobs
+    // Fetch all clients and jobs
     useEffect(() => {
-        const fetchJobs = async () => {
+        const fetchClientsAndJobs = async () => {
             setLoadingJobs(true);
             try {
-                const res = await fetch("/api/jobs?limit=1000");
-                const data = await res.json();
-                if (data.success) {
-                    setJobs(data.data || []);
+                // Fetch clients
+                const clientRes = await fetch("/api/clients");
+                const clientData = await clientRes.json();
+                if (clientData.success) {
+                    setClients(clientData.data || []);
+                }
+
+                // Fetch jobs
+                const jobRes = await fetch("/api/jobs?limit=1000");
+                const jobData = await jobRes.json();
+                if (jobData.success) {
+                    setJobs(jobData.data || []);
                 }
             } catch (error) {
-                console.error("Error fetching jobs:", error);
+                console.error("Error fetching data:", error);
             } finally {
                 setLoadingJobs(false);
             }
         };
-        fetchJobs();
+        fetchClientsAndJobs();
     }, []);
 
     // Fetch preview when filters change
@@ -131,7 +147,7 @@ export default function BulkDownloadPage() {
         // Debounce preview fetch
         const timer = setTimeout(fetchPreview, 500);
         return () => clearTimeout(timer);
-    }, [dateFrom, dateTo, selectedJobId, toast]);
+    }, [dateFrom, dateTo, selectedJobId, selectedClientId, toast]);
 
     const handleDownload = async () => {
         // At least one filter must be selected
@@ -394,6 +410,37 @@ export default function BulkDownloadPage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
+                        {/* Client Filter */}
+                        <div className="space-y-2">
+                            <Label className="flex items-center gap-2">
+                                <Building2 className="h-4 w-4" />
+                                Client (Optional)
+                            </Label>
+                            <Select
+                                value={selectedClientId}
+                                onValueChange={(value) => {
+                                    setSelectedClientId(value);
+                                    setSelectedJobId("all");
+                                }}
+                                disabled={loadingJobs}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select client (optional)" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Clients</SelectItem>
+                                    {clients.map((client) => (
+                                        <SelectItem key={client.id} value={client.id}>
+                                            {client.company_name || client.full_name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground">
+                                Leave as "All Clients" to include all clients
+                            </p>
+                        </div>
+
                         {/* Job Filter */}
                         <div className="space-y-2">
                             <Label className="flex items-center gap-2">
@@ -410,11 +457,13 @@ export default function BulkDownloadPage() {
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="all">All Jobs</SelectItem>
-                                    {jobs.map((job) => (
-                                        <SelectItem key={job.id} value={job.id}>
-                                            {job.job_number ? `${job.job_number} - ${job.job_name}` : job.job_name}
-                                        </SelectItem>
-                                    ))}
+                                    {jobs
+                                        .filter(job => selectedClientId === "all" || job.client_id === selectedClientId)
+                                        .map((job) => (
+                                            <SelectItem key={job.id} value={job.id}>
+                                                {job.job_number ? `${job.job_number} - ${job.job_name}` : job.job_name}
+                                            </SelectItem>
+                                        ))}
                                 </SelectContent>
                             </Select>
                             <p className="text-xs text-muted-foreground">
@@ -474,15 +523,15 @@ export default function BulkDownloadPage() {
                         ) : (dateFrom && dateTo) || selectedJobId !== "all" ? (
                             <>
                                 <div className="space-y-3">
-                                    <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                                        <span className="text-sm font-medium">Total Files</span>
-                                        <Badge variant="default" className="text-lg px-3 py-1">
+                                    <div className="flex items-center justify-between p-3 bg-gradient-to-r from-orange-50 to-orange-50/50 dark:from-orange-950/30 dark:to-orange-950/10 rounded-lg border border-orange-100 dark:border-orange-900/50">
+                                        <span className="text-sm font-medium text-orange-900 dark:text-orange-200">Total Files</span>
+                                        <Badge className="text-lg px-3 py-1 bg-orange-200 text-orange-900 dark:bg-orange-900/60 dark:text-orange-100 hover:bg-orange-300 dark:hover:bg-orange-800">
                                             {totalFiles}
                                         </Badge>
                                     </div>
-                                    <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                                        <span className="text-sm font-medium">Total Size</span>
-                                        <Badge variant="secondary" className="text-lg px-3 py-1">
+                                    <div className="flex items-center justify-between p-3 bg-gradient-to-r from-cyan-50 to-cyan-50/50 dark:from-cyan-950/30 dark:to-cyan-950/10 rounded-lg border border-cyan-100 dark:border-cyan-900/50">
+                                        <span className="text-sm font-medium text-cyan-900 dark:text-cyan-200">Total Size</span>
+                                        <Badge className="text-lg px-3 py-1 bg-cyan-200 text-cyan-900 dark:bg-cyan-900/60 dark:text-cyan-100 hover:bg-cyan-300 dark:hover:bg-cyan-800">
                                             {formatFileSize(totalSize)}
                                         </Badge>
                                     </div>

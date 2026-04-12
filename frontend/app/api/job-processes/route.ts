@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service'
 import { getContributorColumnName } from '@/lib/job-process-assignments'
 import { getAttachmentSummaryForJobProcessIds } from '@/lib/process-attachments'
 import { getCurrentUserInfo, logActivity } from '@/lib/activity-logger'
+import { recordApiMetric } from '@/lib/metrics'
 
 const createRevisionSchema = z.object({
   is_revision: z.literal(true),
@@ -19,22 +21,50 @@ const createRevisionSchema = z.object({
   }).optional(),
 })
 
+async function getProcessColumnName(supabase: any): Promise<'process_lookup_id' | 'process_id'> {
+    const { error } = await supabase
+        .from('job_processes')
+        .select('process_lookup_id')
+        .limit(1)
+    if (error && (error.code === '42703' || error.message?.includes('process_lookup_id'))) {
+        return 'process_id'
+    }
+    return 'process_lookup_id'
+}
+
 export async function GET(request: Request) {
+    const startedAt = Date.now()
     try {
+        // 🔴 CRITICAL: Add authentication check
+        const authClient = await createClient()
+        const { data: { user }, error: authError } = await authClient.auth.getUser()
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+        }
+
         const { searchParams } = new URL(request.url)
         const client_id = searchParams.get('client_id')
         const contributor_id = searchParams.get('contributor_id') || searchParams.get('employee_id')
         const job_id = searchParams.get('job_id')
+        const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
+        const limit = Math.min(200, Math.max(1, parseInt(searchParams.get('limit') || '50', 10)))
+        const offset = (page - 1) * limit
         const include_attachment_summary = searchParams.get('include_attachment_summary') === 'true'
 
         const supabase = createServiceRoleClient()
         const contributorCol = await getContributorColumnName(supabase)
+        const processColumn = await getProcessColumnName(supabase)
 
         // Build base query
+        const baseSelect =
+            processColumn === 'process_lookup_id'
+                ? 'id, job_id, process_lookup_id, status, is_revision, revision_number, revision_of_job_process_id, created_at, updated_at'
+                : 'id, job_id, process_id, status, is_revision, revision_number, revision_of_job_process_id, created_at, updated_at'
         let query = supabase
             .from('job_processes')
-            .select('*')
+            .select(baseSelect)
             .order('created_at', { ascending: false })
+            .range(offset, offset + limit - 1)
 
         if (job_id) {
             query = query.eq('job_id', job_id)
@@ -169,13 +199,29 @@ export async function GET(request: Request) {
             })
         }
 
-        return NextResponse.json({
+        const responseBody = {
             success: true,
             data: dataWithSummary
+        }
+        await recordApiMetric({
+            endpoint: '/api/job-processes',
+            method: 'GET',
+            status_code: 200,
+            duration_ms: Date.now() - startedAt,
+            row_count: dataWithSummary.length,
+            payload_bytes: JSON.stringify(responseBody).length,
         })
+        return NextResponse.json(responseBody)
 
     } catch (error: any) {
         console.error('Error fetching job processes:', error)
+        await recordApiMetric({
+            endpoint: '/api/job-processes',
+            method: 'GET',
+            status_code: 500,
+            duration_ms: Date.now() - startedAt,
+            error: error?.message,
+        })
         return NextResponse.json(
             { success: false, error: error.message },
             { status: 500 }
@@ -186,6 +232,13 @@ export async function GET(request: Request) {
 // POST /api/job-processes - Create a revision job_process (new row, same job + process)
 export async function POST(request: Request) {
     try {
+        // 🔴 CRITICAL: Add authentication check
+        const authClient = await createClient()
+        const { data: { user }, error: authError } = await authClient.auth.getUser()
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+        }
+
         const supabase = createServiceRoleClient()
         const body = await request.json()
         const parsed = createRevisionSchema.safeParse(body)

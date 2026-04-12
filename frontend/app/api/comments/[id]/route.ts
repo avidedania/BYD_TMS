@@ -1,6 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceRoleClient } from "@/lib/supabase/service";
 
 // PUT /api/comments/[id] - Update a comment
 export async function PUT(
@@ -21,31 +20,16 @@ export async function PUT(
             );
         }
 
-        // Get current user - try Supabase Auth first, then fallback to header
-        let userId: string | null = null;
-        const { data: { user }, error: userError } = await supabase.auth.getUser();
-        
-        if (user) {
-            userId = user.id;
-        } else {
-            // Fallback: try to get user ID from header (for custom auth)
-            const userIdHeader = request.headers.get("x-user-id");
-            if (userIdHeader) {
-                userId = userIdHeader;
-            }
-        }
-
-        if (!userId) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
             return NextResponse.json(
                 { success: false, error: "Unauthorized" },
                 { status: 401 }
             );
         }
+        const userId = user.id;
 
-        let dbClient = supabase;
-        if (!user) {
-            dbClient = createServiceRoleClient();
-        }
+        const dbClient = supabase;
 
         // Comment edit allowed only within 5 minutes of creation
         const { data: existing } = await dbClient
@@ -109,31 +93,16 @@ export async function DELETE(
         const supabase = await createClient();
         const { id } = await params;
 
-        // Get current user - try Supabase Auth first, then fallback to header
-        let userId: string | null = null;
-        const { data: { user }, error: userError } = await supabase.auth.getUser();
-        
-        if (user) {
-            userId = user.id;
-        } else {
-            // Fallback: try to get user ID from header (for custom auth)
-            const userIdHeader = request.headers.get("x-user-id");
-            if (userIdHeader) {
-                userId = userIdHeader;
-            }
-        }
-
-        if (!userId) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
             return NextResponse.json(
                 { success: false, error: "Unauthorized" },
                 { status: 401 }
             );
         }
+        const userId = user.id;
 
-        let dbClient = supabase;
-        if (!user) {
-            dbClient = createServiceRoleClient();
-        }
+        const dbClient = supabase;
 
         // Delete comment (RLS will ensure user owns it)
         const { error } = await dbClient

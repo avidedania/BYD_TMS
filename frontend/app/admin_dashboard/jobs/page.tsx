@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,9 +13,11 @@ import { CreateJobStepperDialog } from "@/components/jobs/CreateJobStepperDialog
 import { JobDetailsDialog } from "@/components/jobs/JobDetailsDialog";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
 import { useToast } from "@/hooks/use-toast";
-import { Pencil, Trash2, Plus, Search, Loader2, Briefcase, Download, UserPlus } from "lucide-react";
+import { Pencil, Trash2, Plus, Search, Loader2, Briefcase, Download, UserPlus, ChevronLeft, ChevronRight } from "lucide-react";
 import { ExportButton } from "@/components/export/ExportButton";
 import { Progress } from "@/components/ui/progress";
+import { debounce } from "lodash";
+import { getJobStatusBadgeVariant, getPriorityBadgeVariant, formatStatusLabel } from "@/lib/status-utils";
 
 interface Job {
     id: string;
@@ -33,26 +35,26 @@ interface Job {
     mandates?: string | null;
 }
 
-const statusColors: Record<string, string> = {
-    active: "default",
-    on_hold: "secondary",
-    completed: "outline",
-    cancelled: "destructive",
-};
 
-const priorityColors: Record<string, string> = {
-    low: "secondary",
-    medium: "default",
-    high: "destructive",
-};
+interface Client {
+    id: string;
+    full_name: string;
+    company_name?: string;
+}
 
 export default function JobsPage() {
     const { toast } = useToast();
     const [jobs, setJobs] = useState<Job[]>([]);
+    const [clients, setClients] = useState<Client[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
     const [priorityFilter, setPriorityFilter] = useState("all");
+    const [clientFilter, setClientFilter] = useState("all");
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalCount, setTotalCount] = useState(0);
+
+    const PAGE_SIZE = 25;
 
     const [isCreateStepperOpen, setIsCreateStepperOpen] = useState(false);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -60,19 +62,56 @@ export default function JobsPage() {
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [selectedJob, setSelectedJob] = useState<Job | null>(null);
 
-    const fetchJobs = async () => {
+    const fetchClients = async () => {
+        try {
+            const response = await fetch("/api/clients");
+            if (!response.ok) {
+                throw new Error(`API error: ${response.status} ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            if (data.success) {
+                setClients(data.data || []);
+            } else {
+                console.error("Failed to fetch clients:", data.error);
+                toast({
+                    title: "Error",
+                    description: data.error || "Failed to load clients",
+                    variant: "destructive",
+                });
+            }
+        } catch (error: any) {
+            console.error("Failed to fetch clients:", error);
+            toast({
+                title: "Error",
+                description: error.message || "Failed to load clients",
+                variant: "destructive",
+            });
+        }
+    };
+
+    const fetchJobs = async (page: number = 1) => {
         setLoading(true);
         try {
             const params = new URLSearchParams();
             if (search) params.append("search", search);
             if (statusFilter !== "all") params.append("status", statusFilter);
             if (priorityFilter !== "all") params.append("priority", priorityFilter);
+            if (clientFilter !== "all") params.append("client_id", clientFilter);
+            params.append("limit", PAGE_SIZE.toString());
+            params.append("page", page.toString());
 
             const response = await fetch(`/api/jobs?${params.toString()}`);
+            if (!response.ok) {
+                throw new Error(`API error: ${response.status} ${response.statusText}`);
+            }
+
             const data = await response.json();
 
             if (data.success) {
-                setJobs(data.data);
+                setJobs(data.data || []);
+                setTotalCount(data.total || 0);
+                setCurrentPage(page);
             } else {
                 throw new Error(data.error);
             }
@@ -87,9 +126,22 @@ export default function JobsPage() {
         }
     };
 
+    // Create debounced fetch that resets to page 1 when search/filters change
+    const debouncedFetchRef = useRef(
+        debounce((page: number) => {
+            fetchJobs(page);
+        }, 300)
+    );
+
     useEffect(() => {
-        fetchJobs();
-    }, [search, statusFilter, priorityFilter]);
+        fetchClients();
+    }, []);
+
+    useEffect(() => {
+        // Reset to page 1 when filters change, then debounce the fetch
+        setCurrentPage(1);
+        debouncedFetchRef.current(1);
+    }, [search, statusFilter, priorityFilter, clientFilter]);
 
     const handleDelete = async (jobId: string) => {
         try {
@@ -108,7 +160,7 @@ export default function JobsPage() {
                 description: "Job deleted successfully",
             });
 
-            fetchJobs();
+            fetchJobs(currentPage);
         } catch (error: any) {
             toast({
                 title: "Error",
@@ -198,6 +250,31 @@ export default function JobsPage() {
                                 <SelectItem value="high">High</SelectItem>
                             </SelectContent>
                         </Select>
+
+                        <Select value={clientFilter} onValueChange={setClientFilter}>
+                            <SelectTrigger className="w-full sm:w-[180px]">
+                                <SelectValue placeholder="Client" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Clients</SelectItem>
+                                {clients.map((client) => (
+                                    <SelectItem key={client.id} value={client.id}>
+                                        {client.company_name || client.full_name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+
+                        {(search || statusFilter !== "all" || priorityFilter !== "all" || clientFilter !== "all") && (
+                            <Button variant="ghost" size="sm" onClick={() => {
+                                setSearch("");
+                                setStatusFilter("all");
+                                setPriorityFilter("all");
+                                setClientFilter("all");
+                            }} className="h-10 px-3">
+                                Clear
+                            </Button>
+                        )}
                     </div>
 
                     {loading ? (
@@ -214,96 +291,125 @@ export default function JobsPage() {
                             </Button>
                         </div>
                     ) : (
-                        <div className="min-w-0 overflow-x-auto rounded-md border">
-                            <Table className="w-full min-w-0 table-fixed">
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead className="w-[10%] min-w-0 px-2 py-3 text-left">Job Number</TableHead>
-                                        <TableHead className="w-[20%] min-w-0 px-2 py-3 text-left">Job Name</TableHead>
-                                        <TableHead className="w-[17%] min-w-0 px-2 py-3 text-left">Client</TableHead>
-                                        <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">Status</TableHead>
-                                        <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">Priority</TableHead>
-                                        <TableHead className="w-[11%] min-w-0 px-1 py-3 text-left whitespace-nowrap">% Done</TableHead>
-                                        <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">Start</TableHead>
-                                        <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">End</TableHead>
-                                        <TableHead className="w-[10%] min-w-0 px-1 py-3 text-right">Actions</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {jobs.map((job) => (
-                                        <TableRow
-                                            key={job.id}
-                                            className="cursor-pointer hover:bg-muted/50"
-                                            onClick={() => {
-                                                setSelectedJob(job);
-                                                setIsDetailsOpen(true);
-                                            }}
-                                        >
-                                        <TableCell className="px-2 py-2 align-middle font-mono text-xs sm:text-sm whitespace-nowrap">
-                                            {job.job_number || "-"}
-                                        </TableCell>
-                                        <TableCell className="max-w-0 px-2 py-2 align-middle font-medium" title={job.job_name}>
-                                            <span className="line-clamp-2 break-words sm:truncate sm:whitespace-nowrap">{job.job_name}</span>
-                                        </TableCell>
-                                            <TableCell className="max-w-0 px-2 py-2 align-middle" title={job.client?.company_name}>
-                                                <span className="line-clamp-2 break-words text-sm sm:truncate sm:whitespace-nowrap">{job.client?.company_name || "-"}</span>
-                                            </TableCell>
-                                            <TableCell className="px-1 py-2 align-middle">
-                                                <Badge variant={statusColors[job.status] as any} className="max-w-full truncate text-[10px] capitalize sm:text-xs">
-                                                    {job.status.replace("_", " ")}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className="px-1 py-2 align-middle">
-                                                {job.priority ? (
-                                                    <Badge variant={priorityColors[job.priority] as any} className="max-w-full truncate text-[10px] sm:text-xs">
-                                                        {job.priority.charAt(0).toUpperCase() + job.priority.slice(1)}
-                                                    </Badge>
-                                                ) : (
-                                                    <span className="text-muted-foreground">-</span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="px-1 py-2 align-middle">
-                                                {job.completion_percent != null ? (
-                                                    <div className="flex min-w-0 items-center gap-1">
-                                                        <Progress value={job.completion_percent} className="h-2 w-8 flex-shrink-0 sm:w-12" />
-                                                        <span className="text-xs font-medium tabular-nums sm:text-sm">{job.completion_percent}%</span>
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-muted-foreground">-</span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="px-1 py-2 align-middle text-xs sm:text-sm whitespace-nowrap">{job.start_date ? new Date(job.start_date).toLocaleDateString() : "-"}</TableCell>
-                                            <TableCell className="px-1 py-2 align-middle text-xs sm:text-sm whitespace-nowrap">{job.end_date ? new Date(job.end_date).toLocaleDateString() : "-"}</TableCell>
-                                            <TableCell className="px-1 py-2 text-right align-middle">
-                                                <div className="flex justify-end gap-0.5 sm:gap-2">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setSelectedJob(job);
-                                                            setIsEditDialogOpen(true);
-                                                        }}
-                                                    >
-                                                        <Pencil className="h-4 w-4" />
-                                                    </Button>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setSelectedJob(job);
-                                                            setIsDeleteDialogOpen(true);
-                                                        }}
-                                                    >
-                                                        <Trash2 className="h-4 w-4 text-red-500" />
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
+                        <div className="space-y-4">
+                            <div className="min-w-0 overflow-x-auto rounded-md border">
+                                <Table className="w-full min-w-0 table-fixed">
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead className="w-[10%] min-w-0 px-2 py-3 text-left">Job Number</TableHead>
+                                            <TableHead className="w-[20%] min-w-0 px-2 py-3 text-left">Job Name</TableHead>
+                                            <TableHead className="w-[17%] min-w-0 px-2 py-3 text-left">Client</TableHead>
+                                            <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">Status</TableHead>
+                                            <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">Priority</TableHead>
+                                            <TableHead className="w-[11%] min-w-0 px-1 py-3 text-left whitespace-nowrap">% Done</TableHead>
+                                            <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">Start</TableHead>
+                                            <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">End</TableHead>
+                                            <TableHead className="w-[10%] min-w-0 px-1 py-3 text-right">Actions</TableHead>
                                         </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {jobs.map((job) => (
+                                            <TableRow
+                                                key={job.id}
+                                                className="cursor-pointer hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition-colors"
+                                                onClick={() => {
+                                                    setSelectedJob(job);
+                                                    setIsDetailsOpen(true);
+                                                }}
+                                            >
+                                            <TableCell className="px-2 py-2 align-middle font-mono text-xs sm:text-sm whitespace-nowrap">
+                                                {job.job_number || "-"}
+                                            </TableCell>
+                                            <TableCell className="max-w-0 px-2 py-2 align-middle font-medium" title={job.job_name}>
+                                                <span className="line-clamp-2 break-words sm:truncate sm:whitespace-nowrap">{job.job_name}</span>
+                                            </TableCell>
+                                                <TableCell className="max-w-0 px-2 py-2 align-middle" title={job.client?.company_name}>
+                                                    <span className="line-clamp-2 break-words text-sm sm:truncate sm:whitespace-nowrap">{job.client?.company_name || "-"}</span>
+                                                </TableCell>
+                                                <TableCell className="px-1 py-2 align-middle">
+                                                    <Badge variant={getJobStatusBadgeVariant(job.status)} className="max-w-full truncate text-[10px] capitalize sm:text-xs">
+                                                        {formatStatusLabel(job.status)}
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell className="px-1 py-2 align-middle">
+                                                    {job.priority ? (
+                                                        <Badge variant={getPriorityBadgeVariant(job.priority)} className="max-w-full truncate text-[10px] sm:text-xs">
+                                                            {formatStatusLabel(job.priority)}
+                                                        </Badge>
+                                                    ) : (
+                                                        <span className="text-muted-foreground">-</span>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="px-1 py-2 align-middle">
+                                                    {job.completion_percent != null ? (
+                                                        <div className="flex min-w-0 items-center gap-1">
+                                                            <Progress value={job.completion_percent} className="h-1.5 w-8 flex-shrink-0 sm:w-12" />
+                                                            <span className="text-xs font-medium tabular-nums sm:text-sm">{job.completion_percent}%</span>
+                                                        </div>
+                                                    ) : (
+                                                        <span className="text-muted-foreground">-</span>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="px-1 py-2 align-middle text-xs sm:text-sm whitespace-nowrap">{job.start_date ? new Date(job.start_date).toLocaleDateString() : "-"}</TableCell>
+                                                <TableCell className="px-1 py-2 align-middle text-xs sm:text-sm whitespace-nowrap">{job.end_date ? new Date(job.end_date).toLocaleDateString() : "-"}</TableCell>
+                                                <TableCell className="px-1 py-2 text-right align-middle">
+                                                    <div className="flex justify-end gap-0.5 sm:gap-2">
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setSelectedJob(job);
+                                                                setIsEditDialogOpen(true);
+                                                            }}
+                                                        >
+                                                            <Pencil className="h-4 w-4" />
+                                                        </Button>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setSelectedJob(job);
+                                                                setIsDeleteDialogOpen(true);
+                                                            }}
+                                                        >
+                                                            <Trash2 className="h-4 w-4 text-red-500" />
+                                                        </Button>
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+
+                            {/* Pagination Controls */}
+                            <div className="flex items-center justify-end gap-4">
+                                <div className="text-sm text-muted-foreground">
+                                    Page {currentPage} of {Math.ceil(totalCount / PAGE_SIZE)} • {totalCount} total jobs
+                                </div>
+                                <div className="flex gap-2">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => fetchJobs(currentPage - 1)}
+                                        disabled={currentPage === 1 || loading}
+                                    >
+                                        <ChevronLeft className="h-4 w-4" />
+                                        Previous
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => fetchJobs(currentPage + 1)}
+                                        disabled={currentPage >= Math.ceil(totalCount / PAGE_SIZE) || loading}
+                                    >
+                                        Next
+                                        <ChevronRight className="h-4 w-4" />
+                                    </Button>
+                                </div>
+                            </div>
                         </div>
                     )}
                 </CardContent>

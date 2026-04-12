@@ -1,9 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
+import { requireAdminOrAssignWork } from "@/lib/auth/require-admin";
+import { recordApiMetric } from "@/lib/metrics";
 
 // GET /api/activity-logs - Get activity logs with filters
 export async function GET(request: NextRequest) {
+    const startedAt = Date.now();
     try {
+        const authCheck = await requireAdminOrAssignWork();
+        if (!authCheck.ok) {
+            return NextResponse.json({ success: false, error: authCheck.error }, { status: authCheck.status });
+        }
+
         const supabase = createServiceRoleClient();
 
         const { searchParams } = new URL(request.url);
@@ -13,12 +21,12 @@ export async function GET(request: NextRequest) {
         const entityId = searchParams.get("entity_id");
         const action = searchParams.get("action");
         const userType = searchParams.get("user_type");
-        const limit = parseInt(searchParams.get("limit") || "50");
-        const offset = parseInt(searchParams.get("offset") || "0");
+        const limit = Math.min(200, Math.max(1, parseInt(searchParams.get("limit") || "50", 10)));
+        const offset = Math.max(0, parseInt(searchParams.get("offset") || "0", 10));
 
         let logsQuery = supabase
             .from("activity_logs")
-            .select("*", { count: 'exact' });
+            .select("id, user_id, user_type, action, entity_type, entity_id, created_at", { count: 'exact' });
 
         // Apply filters
         if (userId) {
@@ -57,50 +65,52 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        // Get user names for each log entry using service role
-        const logsWithUserNames = await Promise.all(
-            (data || []).map(async (log: any) => {
-                let userName = "Unknown User";
+        const logs = data || [];
+        const adminIds = Array.from(new Set(logs.filter((l: any) => l.user_type === 'admin').map((l: any) => l.user_id)));
+        const employeeIds = Array.from(new Set(logs.filter((l: any) => l.user_type === 'employee').map((l: any) => l.user_id)));
+        const clientIds = Array.from(new Set(logs.filter((l: any) => l.user_type === 'client').map((l: any) => l.user_id)));
 
-                if (log.user_type === 'admin') {
-                    const { data: admin } = await supabase
-                        .from('admins')
-                        .select('full_name')
-                        .eq('id', log.user_id)
-                        .single();
-                    userName = admin?.full_name || userName;
-                } else if (log.user_type === 'employee') {
-                    const { data: employee } = await supabase
-                        .from('employees')
-                        .select('full_name')
-                        .eq('id', log.user_id)
-                        .single();
-                    userName = employee?.full_name || userName;
-                } else if (log.user_type === 'client') {
-                    const { data: client } = await supabase
-                        .from('clients')
-                        .select('full_name')
-                        .eq('id', log.user_id)
-                        .single();
-                    userName = client?.full_name || userName;
-                }
+        const [{ data: admins }, { data: employees }, { data: clients }] = await Promise.all([
+            adminIds.length > 0 ? supabase.from('admins').select('id, full_name').in('id', adminIds) : Promise.resolve({ data: [] as any[] }),
+            employeeIds.length > 0 ? supabase.from('employees').select('id, full_name').in('id', employeeIds) : Promise.resolve({ data: [] as any[] }),
+            clientIds.length > 0 ? supabase.from('clients').select('id, full_name').in('id', clientIds) : Promise.resolve({ data: [] as any[] }),
+        ]);
 
-                return {
-                    ...log,
-                    user_name: userName,
-                };
-            })
-        );
+        const names = new Map<string, string>();
+        (admins || []).forEach((a: any) => names.set(a.id, a.full_name));
+        (employees || []).forEach((e: any) => names.set(e.id, e.full_name));
+        (clients || []).forEach((c: any) => names.set(c.id, c.full_name));
 
-        return NextResponse.json({
+        const logsWithUserNames = logs.map((log: any) => ({
+            ...log,
+            user_name: names.get(log.user_id) || "Unknown User",
+        }));
+
+        const responseBody = {
             success: true,
             data: logsWithUserNames,
             total: count || 0,
             limit,
             offset,
+        };
+        await recordApiMetric({
+            endpoint: '/api/activity-logs',
+            method: 'GET',
+            status_code: 200,
+            duration_ms: Date.now() - startedAt,
+            row_count: logsWithUserNames.length,
+            payload_bytes: JSON.stringify(responseBody).length,
         });
+        return NextResponse.json(responseBody);
     } catch (error: any) {
         console.error("Error in GET /api/activity-logs:", error);
+        await recordApiMetric({
+            endpoint: '/api/activity-logs',
+            method: 'GET',
+            status_code: 500,
+            duration_ms: Date.now() - startedAt,
+            error: error?.message,
+        });
         return NextResponse.json(
             { success: false, error: error.message },
             { status: 500 }

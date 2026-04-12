@@ -658,6 +658,16 @@ export default function JobsAndAssignmentsPage() {
                                         <SelectItem value="high">High</SelectItem>
                                     </SelectContent>
                                 </Select>
+
+                                {(jobSearch || jobStatusFilter !== "all" || jobPriorityFilter !== "all") && (
+                                    <Button variant="ghost" size="sm" className="h-8" onClick={() => {
+                                        setJobSearch("");
+                                        setJobStatusFilter("all");
+                                        setJobPriorityFilter("all");
+                                    }}>
+                                        Clear
+                                    </Button>
+                                )}
                             </div>
                             {jobsLoading ? (
                                 <div className="flex justify-center py-12">
@@ -881,6 +891,19 @@ export default function JobsAndAssignmentsPage() {
                                     value={jobNumberFilter}
                                     onChange={(e) => setJobNumberFilter(e.target.value)}
                                 />
+
+                                {(searchQuery || statusFilter !== "all" || contributorFilter !== "all" || clientFilter !== "all" || jobFilter !== "all" || jobNumberFilter.trim()) && (
+                                    <Button variant="ghost" size="sm" className="h-8" onClick={() => {
+                                        setSearchQuery("");
+                                        setStatusFilter("all");
+                                        setContributorFilter("all");
+                                        setClientFilter("all");
+                                        setJobFilter("all");
+                                        setJobNumberFilter("");
+                                    }}>
+                                        Clear
+                                    </Button>
+                                )}
                             </div>
                             {assignmentsLoading ? (
                                 <div className="flex justify-center py-8">

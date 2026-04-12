@@ -1,43 +1,25 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceRoleClient } from "@/lib/supabase/service";
 
 // GET /api/profile - Get current user's profile
 export async function GET(request: NextRequest) {
     try {
         const supabase = await createClient();
-        const userIdHeader = request.headers.get("x-user-id");
-
-        let userId = "";
-        let authEmail = "";
-
-        // First try standard Supabase Auth
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-        if (user) {
-            userId = user.id;
-            authEmail = user.email || "";
-        } else if (userIdHeader) {
-            // Fallback to custom auth header (for "Remove Auth" mode)
-            userId = userIdHeader;
-            // Fetch email from the user record later since we don't have auth user
-        } else {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
             return NextResponse.json(
                 { success: false, error: "Unauthorized" },
                 { status: 401 }
             );
         }
+        const userId = user.id;
+        const authEmail = user.email || "";
 
         // Check which table the user belongs to
         let profile = null;
         let userType = null;
 
-        // Use a client with Service Role Key if we are using the custom header
-        // This is necessary to bypass RLS since we aren't using Supabase Auth sessions
-        let dbClient = supabase;
-        if (userIdHeader && !user) {
-            dbClient = createServiceRoleClient();
-        }
+        const dbClient = supabase;
 
         // Check admins
         const { data: admin } = await dbClient
@@ -105,31 +87,19 @@ export async function PUT(request: NextRequest) {
         const supabase = await createClient();
         const body = await request.json();
         const { full_name, email, phone, bio } = body;
-        const userIdHeader = request.headers.get("x-user-id");
-
-        let userId = "";
-
-        // First try standard Supabase Auth
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-        if (user) {
-            userId = user.id;
-        } else if (userIdHeader) {
-            userId = userIdHeader;
-        } else {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
             return NextResponse.json(
                 { success: false, error: "Unauthorized" },
                 { status: 401 }
             );
         }
+        const userId = user.id;
 
         // Determine user type and table
         let tableName = null;
 
-        let dbClient = supabase;
-        if (userIdHeader && !user) {
-            dbClient = createServiceRoleClient();
-        }
+        const dbClient = supabase;
 
         const { data: admin } = await dbClient.from("admins").select("id").eq("id", userId).single();
         if (admin) tableName = "admins";

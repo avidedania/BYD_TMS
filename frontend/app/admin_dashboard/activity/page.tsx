@@ -12,9 +12,9 @@ export default function ActivityLogsPage() {
     const [total, setTotal] = useState(0);
     const [offset, setOffset] = useState(0);
     const [filters, setFilters] = useState({
-        entity_type: "",
-        action: "",
-        user_type: "",
+        entity_type: "all",
+        action: "all",
+        user_type: "all",
     });
 
     const limit = 20;
@@ -28,11 +28,15 @@ export default function ActivityLogsPage() {
                 offset: currentOffset.toString(),
             });
 
-            if (filters.entity_type) params.append("entity_type", filters.entity_type);
-            if (filters.action) params.append("action", filters.action);
-            if (filters.user_type) params.append("user_type", filters.user_type);
+            if (filters.entity_type && filters.entity_type !== "all") params.append("entity_type", filters.entity_type);
+            if (filters.action && filters.action !== "all") params.append("action", filters.action);
+            if (filters.user_type && filters.user_type !== "all") params.append("user_type", filters.user_type);
 
             const response = await fetch(`/api/activity-logs?${params}`);
+            if (!response.ok) {
+                throw new Error(`API error: ${response.status} ${response.statusText}`);
+            }
+
             const data = await response.json();
 
             if (data.success) {
@@ -92,9 +96,10 @@ export default function ActivityLogsPage() {
                                 <SelectValue placeholder="All types" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="">All types</SelectItem>
+                                <SelectItem value="all">All types</SelectItem>
                                 <SelectItem value="task">Tasks</SelectItem>
                                 <SelectItem value="job">Jobs</SelectItem>
+                                <SelectItem value="job_process">Job Processes</SelectItem>
                                 <SelectItem value="client">Clients</SelectItem>
                                 <SelectItem value="employee">Employees</SelectItem>
                                 <SelectItem value="file">Files</SelectItem>
@@ -113,7 +118,7 @@ export default function ActivityLogsPage() {
                                 <SelectValue placeholder="All actions" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="">All actions</SelectItem>
+                                <SelectItem value="all">All actions</SelectItem>
                                 <SelectItem value="created">Created</SelectItem>
                                 <SelectItem value="updated">Updated</SelectItem>
                                 <SelectItem value="deleted">Deleted</SelectItem>
@@ -135,7 +140,7 @@ export default function ActivityLogsPage() {
                                 <SelectValue placeholder="All users" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="">All users</SelectItem>
+                                <SelectItem value="all">All users</SelectItem>
                                 <SelectItem value="admin">Admins</SelectItem>
                                 <SelectItem value="employee">Employees</SelectItem>
                                 <SelectItem value="client">Clients</SelectItem>

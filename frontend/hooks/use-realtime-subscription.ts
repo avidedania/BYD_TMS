@@ -24,6 +24,7 @@ export function useRealtimeSubscription(
     enabled: boolean = true
 ) {
     const onUpdateRef = useRef(onUpdate);
+    const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     
     // Keep the callback reference up to date
     useEffect(() => {
@@ -52,8 +53,11 @@ export function useRealtimeSubscription(
                 },
                 (payload) => {
                     console.log(`Realtime update on ${table}:`, payload.eventType, payload);
-                    // Use the ref to always call the latest callback
-                    onUpdateRef.current();
+                    // Debounce to avoid refetch storms when many events arrive together
+                    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+                    debounceTimerRef.current = setTimeout(() => {
+                        onUpdateRef.current();
+                    }, 300);
                 }
             );
         });
@@ -65,6 +69,7 @@ export function useRealtimeSubscription(
         return () => {
             console.log(`Unsubscribing from ${channelName}`);
             supabase.removeChannel(channel);
+            if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
         };
     }, [configs.map(c => `${c.table}-${c.event}-${c.filter}`).join(','), enabled]);
 }

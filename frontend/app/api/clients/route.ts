@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createServiceRoleClient } from '@/lib/supabase/service'
+import { requireAdminOrAssignWork } from '@/lib/auth/require-admin'
 
 // Validation schema
 const createClientSchema = z.object({
@@ -22,19 +23,28 @@ function generatePassword(): string {
     return password
 }
 
-// GET /api/clients - List all clients
+// GET /api/clients - List clients (admin full list; assign-capable contributors for job creation)
 export async function GET(request: Request) {
     try {
+        const authCheck = await requireAdminOrAssignWork()
+        if (!authCheck.ok) {
+            return NextResponse.json({ success: false, error: authCheck.error }, { status: authCheck.status })
+        }
+
         const { searchParams } = new URL(request.url)
         const search = searchParams.get('search') || ''
         const status = searchParams.get('status') || ''
+        const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
+        const limit = Math.min(500, Math.max(1, parseInt(searchParams.get('limit') || '100', 10)))
+        const offset = (page - 1) * limit
 
         const supabase = createServiceRoleClient()
 
         let query = supabase
             .from('clients')
-            .select('*')
+            .select('*', { count: 'exact' })
             .order('created_at', { ascending: false })
+            .range(offset, offset + limit - 1)
 
         // Apply filters
         if (search) {
@@ -47,14 +57,17 @@ export async function GET(request: Request) {
             query = query.eq('is_active', false)
         }
 
-        const { data: clients, error } = await query
+        const { data: clients, error, count } = await query
 
         if (error) throw error
 
         return NextResponse.json({
             success: true,
             data: clients,
-            total: clients?.length || 0
+            total: count || 0,
+            page,
+            limit,
+            totalPages: Math.ceil((count || 0) / limit) || 1,
         })
     } catch (error: any) {
         console.error('Error fetching clients:', error)
@@ -65,9 +78,14 @@ export async function GET(request: Request) {
     }
 }
 
-// POST /api/clients - Create new client
+// POST /api/clients - Create new client (admin or assign-capable contributor)
 export async function POST(request: Request) {
     try {
+        const authCheck = await requireAdminOrAssignWork()
+        if (!authCheck.ok) {
+            return NextResponse.json({ success: false, error: authCheck.error }, { status: authCheck.status })
+        }
+
         const body = await request.json()
         const validatedData = createClientSchema.parse(body)
         const password = generatePassword()

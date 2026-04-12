@@ -103,7 +103,7 @@ export async function GET(
                 // Get assignments for this job_process
                 const { data: assignments } = await supabase
                     .from('job_process_assignments')
-                    .select('id, employee_id, status, progress, description, start_date, end_date')
+                    .select('id, employee_id, contributor_id, status, progress, description, start_date, end_date, assigned_by')
                     .eq('job_process_id', jp.id)
 
                 // Get contributor details
