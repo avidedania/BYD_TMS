@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service'
 import { getContributorColumnName } from '@/lib/job-process-assignments'
 import { getAttachmentSummaryForJobProcessIds } from '@/lib/process-attachments'
@@ -34,6 +35,13 @@ async function getProcessColumnName(supabase: any): Promise<'process_lookup_id' 
 export async function GET(request: Request) {
     const startedAt = Date.now()
     try {
+        // 🔴 CRITICAL: Add authentication check
+        const authClient = await createClient()
+        const { data: { user }, error: authError } = await authClient.auth.getUser()
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+        }
+
         const { searchParams } = new URL(request.url)
         const client_id = searchParams.get('client_id')
         const contributor_id = searchParams.get('contributor_id') || searchParams.get('employee_id')
@@ -224,6 +232,13 @@ export async function GET(request: Request) {
 // POST /api/job-processes - Create a revision job_process (new row, same job + process)
 export async function POST(request: Request) {
     try {
+        // 🔴 CRITICAL: Add authentication check
+        const authClient = await createClient()
+        const { data: { user }, error: authError } = await authClient.auth.getUser()
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+        }
+
         const supabase = createServiceRoleClient()
         const body = await request.json()
         const parsed = createRevisionSchema.safeParse(body)

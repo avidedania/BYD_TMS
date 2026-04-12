@@ -39,6 +39,13 @@ async function getProcessColumnName(supabase: any): Promise<'process_lookup_id' 
 export async function GET(request: Request) {
     const startedAt = Date.now()
     try {
+        // 🔴 CRITICAL: Add authentication check
+        const authClient = await createClient()
+        const { data: { user }, error: authError } = await authClient.auth.getUser()
+        if (authError || !user) {
+            return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+        }
+
         const { searchParams } = new URL(request.url)
         const search = searchParams.get('search') || ''
         const client_id = searchParams.get('client_id') || ''

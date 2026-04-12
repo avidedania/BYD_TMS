@@ -32,25 +32,8 @@ import { Separator } from "@/components/ui/separator";
 import { useAssignmentsRealtime, useCommentsRealtime, useTimeEntriesRealtime } from "@/hooks/use-realtime-subscription";
 import { getJobProcessDisplayName } from "@/lib/process-display";
 import { cn } from "@/lib/utils";
+import { getInitials, getAvatarColor } from "@/lib/avatar-utils";
 
-const AVATAR_COLORS = [
-    "bg-blue-100 text-blue-700",
-    "bg-green-100 text-green-700",
-    "bg-purple-100 text-purple-700",
-    "bg-orange-100 text-orange-700",
-    "bg-rose-100 text-rose-700",
-    "bg-teal-100 text-teal-700",
-];
-
-const getInitials = (name: string) =>
-    name
-        .split(" ")
-        .map((w) => w[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2);
-
-const getAvatarColor = (name: string) => AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
 
 interface Client {
     id: string;
@@ -210,6 +193,10 @@ export default function AssignProcessPage() {
     const fetchAssignments = useCallback(async () => {
         try {
             const res = await fetch('/api/job-process-assignments', { credentials: 'include' });
+            if (!res.ok) {
+                throw new Error(`API error: ${res.status} ${res.statusText}`);
+            }
+
             const data = await res.json();
             if (data.success) {
                 setAssignments(data.data || []);
@@ -240,6 +227,11 @@ export default function AssignProcessPage() {
                     fetch('/api/employees', { credentials: 'include' }),
                     fetch('/api/processes', { credentials: 'include' })
                 ]);
+
+                // Check all responses are OK before parsing
+                if (!assignmentsRes.ok || !clientsRes.ok || !jobsRes.ok || !contributorsRes.ok || !processesRes.ok) {
+                    throw new Error('One or more API requests failed');
+                }
 
                 const [assignmentsData, clientsData, jobsData, contributorsData, processesData] = await Promise.all([
                     assignmentsRes.json(),
@@ -564,7 +556,6 @@ export default function AssignProcessPage() {
     };
 
     const handleEditClick = (assignment: Assignment) => {
-        console.log('Editing assignment:', assignment);
         setEditingAssignment(assignment);
         setEditStatus(assignment.status || "pending");
         setEditProgress(assignment.progress ?? 0);

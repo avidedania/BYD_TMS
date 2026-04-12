@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
-import { requireAdminUser } from "@/lib/auth/require-admin";
+import { requireAdminOrAssignWork } from "@/lib/auth/require-admin";
 import { recordApiMetric } from "@/lib/metrics";
 
 // GET /api/activity-logs - Get activity logs with filters
 export async function GET(request: NextRequest) {
     const startedAt = Date.now();
     try {
-        const adminCheck = await requireAdminUser();
-        if (!adminCheck.ok) {
-            return NextResponse.json({ success: false, error: adminCheck.error }, { status: adminCheck.status });
+        const authCheck = await requireAdminOrAssignWork();
+        if (!authCheck.ok) {
+            return NextResponse.json({ success: false, error: authCheck.error }, { status: authCheck.status });
         }
 
         const supabase = createServiceRoleClient();
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
 
         let logsQuery = supabase
             .from("activity_logs")
-            .select("id, user_id, user_type, action, entity_type, entity_id, details, created_at", { count: 'exact' });
+            .select("id, user_id, user_type, action, entity_type, entity_id, created_at", { count: 'exact' });
 
         // Apply filters
         if (userId) {

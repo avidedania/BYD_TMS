@@ -73,73 +73,28 @@ export async function POST(request: NextRequest) {
         
         console.log('Attempting insert with data:', insertData);
 
-        // Try inserting - first attempt with all fields
-        let { data, error } = await supabase
+        // 🔴 CRITICAL: Fail hard on schema mismatch instead of silently dropping data
+        const { data, error } = await supabase
             .from('job_process_assignments')
             .insert(insertData)
             .select()
             .single();
 
-        // If error mentions specific column, try without it
         if (error) {
-            console.log('First insert attempt failed:', error.message);
-            
-            // If priority column doesn't exist, remove it and retry
-            if (error.message.includes('priority')) {
-                delete insertData.priority;
-                console.log('Retrying without priority');
-                const result = await supabase
-                    .from('job_process_assignments')
-                    .insert(insertData)
-                    .select()
-                    .single();
-                data = result.data;
-                error = result.error;
-            }
-            
-            // If description column doesn't exist, remove it and retry
-            if (error && error.message.includes('description')) {
-                delete insertData.description;
-                console.log('Retrying without description');
-                const result = await supabase
-                    .from('job_process_assignments')
-                    .insert(insertData)
-                    .select()
-                    .single();
-                data = result.data;
-                error = result.error;
-            }
-            
-            // If still error and mentions status/progress, they might be missing too
-            if (error && (error.message.includes('status') || error.message.includes('progress'))) {
-                delete insertData.status;
-                delete insertData.progress;
-                console.log('Retrying without status/progress');
-                const result = await supabase
-                    .from('job_process_assignments')
-                    .insert(insertData)
-                    .select()
-                    .single();
-                data = result.data;
-                error = result.error;
+            console.error('Assignment creation failed:', {
+                error_message: error.message,
+                error_code: error.code,
+                columns_attempted: Object.keys(insertData),
+            });
+
+            // Check if it's a schema problem vs. a business logic problem
+            if (error.message.includes('unknown column') || error.message.includes('column')) {
+                return NextResponse.json(
+                    { success: false, error: 'Database schema mismatch. Please ensure all migrations have been run.' },
+                    { status: 500 }
+                );
             }
 
-            // If assigned_by column doesn't exist yet (migration not run)
-            if (error && error.message.includes('assigned_by')) {
-                delete insertData.assigned_by;
-                console.log('Retrying without assigned_by');
-                const result = await supabase
-                    .from('job_process_assignments')
-                    .insert(insertData)
-                    .select()
-                    .single();
-                data = result.data;
-                error = result.error;
-            }
-        }
-
-        if (error) {
-            console.error('Final insert error:', error);
             throw error;
         }
 

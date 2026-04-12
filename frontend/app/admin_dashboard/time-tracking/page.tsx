@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getJobProcessDisplayName } from "@/lib/process-display";
+import { createClient } from "@/lib/supabase/client";
 
 interface TimeEntry {
     id: string;
@@ -57,6 +58,7 @@ interface ProcessTimeGroup {
 
 export default function TimeTrackingPage() {
     const { toast } = useToast();
+    const [user, setUser] = useState<any>(null);
     const [timeEntries, setTimeEntries] = useState<TimeEntry[]>([]);
     const [processTimeGroups, setProcessTimeGroups] = useState<ProcessTimeGroup[]>([]);
     const [activeTimer, setActiveTimer] = useState<TimeEntry | null>(null);
@@ -138,9 +140,59 @@ export default function TimeTrackingPage() {
         return () => clearInterval(interval);
     }, [activeTimer]);
 
-    const detectUserRole = () => {
-        // Admin always sees all data - no role switching needed
-        setUserRole('admin');
+    const detectUserRole = async () => {
+        try {
+            const supabase = createClient();
+            const { data: { user: authUser }, error: authError } = await supabase.auth.getUser();
+
+            if (authError || !authUser) {
+                setUserRole(null);
+                return;
+            }
+
+            setUser(authUser);
+
+            // Check if user is admin
+            const { data: adminCheck } = await supabase
+                .from('admins')
+                .select('id')
+                .eq('id', authUser.id)
+                .single();
+
+            if (adminCheck) {
+                setUserRole('admin');
+                return;
+            }
+
+            // Check if user is employee
+            const { data: employeeCheck } = await supabase
+                .from('employees')
+                .select('id')
+                .eq('id', authUser.id)
+                .single();
+
+            if (employeeCheck) {
+                setUserRole('employee');
+                return;
+            }
+
+            // Check if user is client
+            const { data: clientCheck } = await supabase
+                .from('clients')
+                .select('id')
+                .eq('id', authUser.id)
+                .single();
+
+            if (clientCheck) {
+                setUserRole('client');
+                return;
+            }
+
+            setUserRole(null);
+        } catch (error) {
+            console.error('Error detecting user role:', error);
+            setUserRole(null);
+        }
     };
 
     const fetchEmployees = async () => {
@@ -306,16 +358,21 @@ export default function TimeTrackingPage() {
             // Let's assume for now we are just fixing functionality.
             // If userRole is 'employee', we need valid employee_id.
 
+            if (!user?.id) {
+                toast({
+                    title: "Error",
+                    description: "User not authenticated",
+                    variant: "destructive",
+                });
+                return;
+            }
+
             const response = await fetch('/api/time-entries', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     job_process_id: selectedProcess,
-                    // employee_id: user?.id, // Missing user context
-                    // For now, let's omit employee_id and hoping API gets it from session?
-                    // The API `POST` looked like it expected `employee_id` in body: `employee_id: z.string().uuid()`
-                    // So we MUST provide it.
-                    // We need to use AuthContext.
+                    employee_id: user.id,
                     is_manual_entry: true,
                     start_time: new Date().toISOString(),
                     notes: timerNotes,

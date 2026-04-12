@@ -65,12 +65,28 @@ export default function JobsPage() {
     const fetchClients = async () => {
         try {
             const response = await fetch("/api/clients");
+            if (!response.ok) {
+                throw new Error(`API error: ${response.status} ${response.statusText}`);
+            }
+
             const data = await response.json();
             if (data.success) {
                 setClients(data.data || []);
+            } else {
+                console.error("Failed to fetch clients:", data.error);
+                toast({
+                    title: "Error",
+                    description: data.error || "Failed to load clients",
+                    variant: "destructive",
+                });
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error("Failed to fetch clients:", error);
+            toast({
+                title: "Error",
+                description: error.message || "Failed to load clients",
+                variant: "destructive",
+            });
         }
     };
 
@@ -86,6 +102,10 @@ export default function JobsPage() {
             params.append("page", page.toString());
 
             const response = await fetch(`/api/jobs?${params.toString()}`);
+            if (!response.ok) {
+                throw new Error(`API error: ${response.status} ${response.statusText}`);
+            }
+
             const data = await response.json();
 
             if (data.success) {

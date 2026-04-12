@@ -28,6 +28,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Pencil, Trash2, Plus, Search, Loader2 } from "lucide-react";
 import { ExportButton } from "@/components/export/ExportButton";
 import { cn } from "@/lib/utils";
+import { getInitials, getAvatarColor } from "@/lib/avatar-utils";
 
 interface Employee {
     id: string;
@@ -40,24 +41,6 @@ interface Employee {
     created_at: string;
 }
 
-const AVATAR_COLORS = [
-    "bg-blue-100 text-blue-700",
-    "bg-green-100 text-green-700",
-    "bg-purple-100 text-purple-700",
-    "bg-orange-100 text-orange-700",
-    "bg-rose-100 text-rose-700",
-    "bg-teal-100 text-teal-700",
-];
-
-const getInitials = (name: string) =>
-    name
-        .split(" ")
-        .map((w) => w[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2);
-
-const getAvatarColor = (name: string) => AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
 
 export default function EmployeesPage() {
     const { toast } = useToast();
@@ -82,10 +65,14 @@ export default function EmployeesPage() {
             if (departmentFilter !== "all") params.append("department", departmentFilter);
 
             const response = await fetch(`/api/employees?${params.toString()}`);
+            if (!response.ok) {
+                throw new Error(`API error: ${response.status} ${response.statusText}`);
+            }
+
             const data = await response.json();
 
             if (data.success) {
-                setEmployees(data.data);
+                setEmployees(data.data || []);
             } else {
                 throw new Error(data.error);
             }

@@ -41,7 +41,6 @@ export default function AdminDashboardPage() {
     // Debounced realtime refresh — prevents firing 3 API calls per DB event
     const debouncedRefreshRef = useRef(
         debounce(() => {
-            console.log('Realtime update - refreshing admin dashboard');
             fetchStats();
             fetchActiveProcesses();
             fetchRecentActivity();

@@ -33,6 +33,10 @@ export default function ActivityLogsPage() {
             if (filters.user_type && filters.user_type !== "all") params.append("user_type", filters.user_type);
 
             const response = await fetch(`/api/activity-logs?${params}`);
+            if (!response.ok) {
+                throw new Error(`API error: ${response.status} ${response.statusText}`);
+            }
+
             const data = await response.json();
 
             if (data.success) {
@@ -95,6 +99,7 @@ export default function ActivityLogsPage() {
                                 <SelectItem value="all">All types</SelectItem>
                                 <SelectItem value="task">Tasks</SelectItem>
                                 <SelectItem value="job">Jobs</SelectItem>
+                                <SelectItem value="job_process">Job Processes</SelectItem>
                                 <SelectItem value="client">Clients</SelectItem>
                                 <SelectItem value="employee">Employees</SelectItem>
                                 <SelectItem value="file">Files</SelectItem>
