@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
 import { CommentSection } from "@/components/comments/CommentSection";
 import { FileUpload } from "@/components/attachments/FileUpload";
-import { AttachmentList } from "@/components/attachments/AttachmentList";
+import { UnifiedAttachmentList } from "@/components/attachments/UnifiedAttachmentList";
 import { Paperclip } from "lucide-react";
 
 interface JobDetailsDialogProps {
@@ -328,7 +328,7 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
                                 <p className="text-sm font-medium">Attachments</p>
                             </div>
                             <div className="space-y-4">
-                                <AttachmentList jobId={displayJob.id} refreshTrigger={refreshAttachments} />
+                                <UnifiedAttachmentList jobId={displayJob.id} refreshTrigger={refreshAttachments} />
                                 <FileUpload
                                     jobId={displayJob.id}
                                     onUploadComplete={() => setRefreshAttachments(prev => prev + 1)}

@@ -11,7 +11,8 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { User, Calendar, FileText, Briefcase, CheckCircle, XCircle, MessageSquare, Circle, CheckCircle2 } from "lucide-react";
+import { UnifiedAttachmentList } from "@/components/attachments/UnifiedAttachmentList";
+import { Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
@@ -393,7 +394,19 @@ export function ClientJobDetailsDialog({ open, onClose, job }: ClientJobDetailsD
                                     </div>
                             )}
 
-                            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground pt-2 border-t">
+                            <Card className="border shadow-none bg-muted/20">
+                                <CardHeader className="pb-3 border-b bg-card/50">
+                                    <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                                        <Paperclip className="h-4 w-4 text-primary" />
+                                        Project Attachments
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="pt-4 max-h-[300px] overflow-y-auto">
+                                    <UnifiedAttachmentList jobId={displayJob.id} />
+                                </CardContent>
+                            </Card>
+
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-muted-foreground pt-4 border-t">
                                 <span>Created {formatDateTime(displayJob.created_at)}</span>
                                 {displayJob.updated_at && (
                                     <span>Updated {formatDateTime(displayJob.updated_at)}</span>

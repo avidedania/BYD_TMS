@@ -8,12 +8,12 @@ import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 
 interface FileUploadProps {
-    taskId?: string;
+    jobProcessId?: string; // Standardized from taskId
     jobId?: string;
     onUploadComplete?: () => void;
 }
 
-export function FileUpload({ taskId, jobId, onUploadComplete }: FileUploadProps) {
+export function FileUpload({ jobProcessId, jobId, onUploadComplete }: FileUploadProps) {
     const [uploading, setUploading] = useState(false);
     const [files, setFiles] = useState<File[]>([]);
 
@@ -32,7 +32,7 @@ export function FileUpload({ taskId, jobId, onUploadComplete }: FileUploadProps)
 
     const handleUpload = async () => {
         if (files.length === 0) return;
-        if (!taskId && !jobId) {
+        if (!jobProcessId && !jobId) {
             toast.error('No context provided for upload');
             return;
         }
@@ -44,12 +44,13 @@ export function FileUpload({ taskId, jobId, onUploadComplete }: FileUploadProps)
         try {
             for (const file of files) {
                 // 1. Upload to Storage
-                const fileExt = file.name.split('.').pop();
-                const fileName = `${Math.random().toString(36).substring(2)}_${Date.now()}.${fileExt}`;
-                const filePath = `${taskId || jobId}/${fileName}`;
+                const originalName = file.name;
+                const fileName = `${Date.now()}___${originalName}`;
+                const contextId = jobProcessId || jobId;
+                const filePath = `${contextId}/${fileName}`;
 
                 const { error: uploadError } = await supabase.storage
-                    .from('task-attachments')
+                    .from('attachments') // Corrected from 'task-attachments' to match API bucket
                     .upload(filePath, file);
 
                 if (uploadError) {
@@ -63,7 +64,7 @@ export function FileUpload({ taskId, jobId, onUploadComplete }: FileUploadProps)
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        task_id: taskId,
+                        job_process_id: jobProcessId || null,
                         job_id: jobId,
                         file_name: file.name,
                         file_size: file.size,

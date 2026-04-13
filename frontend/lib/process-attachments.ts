@@ -3,7 +3,7 @@
  * and assignment completion paths (same sources as contributor Team work).
  */
 
-export type AggregatedAttachmentSource = 'Process' | 'Time Log' | 'Completion'
+export type AggregatedAttachmentSource = 'Process' | 'Time Log' | 'Completion' | 'Job'
 
 export interface AggregatedAttachmentItem {
     id: string
@@ -14,6 +14,7 @@ export interface AggregatedAttachmentItem {
     created_at?: string
     uploaded_by?: string
     source: AggregatedAttachmentSource
+    job_process_name?: string // Added to show which stage it belongs to
 }
 
 export function getPublicAttachmentUrl(storagePath: string): string {
@@ -36,82 +37,100 @@ export interface FetchAggregatedOptions {
 }
 
 /**
- * Client-side: loads full attachment list for one job process (browser fetch).
+ * Client-side: loads unified attachment list (browser fetch).
+ * Can be used for a single process OR an entire job.
  */
-export async function fetchAggregatedProcessAttachments(
-    jobProcessId: string,
+export async function fetchUnifiedAttachments(
+    params: { jobProcessId?: string; jobId?: string; taskId?: string },
     options?: FetchAggregatedOptions
 ): Promise<AggregatedAttachmentItem[]> {
+    const { jobProcessId, jobId, taskId } = params
+    if (!jobProcessId && !jobId && !taskId) return []
+
     const all: AggregatedAttachmentItem[] = []
 
+    // 1. Fetch from 'attachments' table (Direct uploads)
     try {
-        const attRes = await fetch(`/api/attachments?job_process_id=${jobProcessId}`)
+        let query = ""
+        if (taskId) query = `task_id=${taskId}`
+        else query = jobId ? `job_id=${jobId}` : `job_process_id=${jobProcessId}`
+        
+        const attRes = await fetch(`/api/attachments?${query}`)
         const attData = await attRes.json()
         if (attData.success && attData.data) {
-            attData.data.forEach((att: Record<string, unknown>) => {
-                const row = att as unknown as AggregatedAttachmentItem
+            attData.data.forEach((att: any) => {
                 all.push({
-                    ...row,
-                    source: 'Process',
+                    ...att,
+                    source: att.job_process_id ? 'Process' : 'Job',
                 })
             })
         }
-    } catch {
-        // ignore
-    }
+    } catch (e) { console.error('Error fetching direct attachments:', e) }
 
-    let timeEntriesData: any[] = options?.timeEntriesData ?? []
-    if (!options?.timeEntriesData) {
-        try {
-            const teRes = await fetch(`/api/time-entries?job_process_id=${jobProcessId}`)
-            const teData = await teRes.json()
-            if (teData.success && teData.data) {
-                timeEntriesData = teData.data
-            }
-        } catch {
-            // ignore
-        }
-    }
-
-    timeEntriesData.forEach((entry: { id: string; attachments?: string[]; end_time?: string; start_time?: string }) => {
-        if (entry.attachments && Array.isArray(entry.attachments)) {
-            entry.attachments.forEach((path: string, idx: number) => {
-                const fileName = path.split('/').pop() || `attachment-${idx}`
-                all.push({
-                    id: `time-${entry.id}-${idx}`,
-                    file_name: fileName,
-                    storage_path: path,
-                    source: 'Time Log',
-                    created_at: entry.end_time || entry.start_time,
-                })
-            })
-        }
-    })
-
+    // 2. Fetch Completion attachments (from job_process_assignments)
     try {
-        const assignRes = await fetch(`/api/job-process-assignments?job_process_id=${jobProcessId}`)
+        const query = jobId ? `job_id=${jobId}` : `job_process_id=${jobProcessId}`
+        const assignRes = await fetch(`/api/job-process-assignments?${query}`)
         const assignData = await assignRes.json()
         if (assignData.success && assignData.data) {
-            assignData.data.forEach((assignment: { id: string; completion_attachments?: string[]; completed_at?: string; updated_at?: string }) => {
+            assignData.data.forEach((assignment: any) => {
                 if (assignment.completion_attachments && Array.isArray(assignment.completion_attachments)) {
-                    assignment.completion_attachments.forEach((path: string, idx: number) => {
-                        const fileName = path.split('/').pop() || `attachment-${idx}`
+                    assignment.completion_attachments.forEach((path: string) => {
+                        const fileName = getFileNameFromPath(path);
                         all.push({
-                            id: `completion-${assignment.id}-${idx}`,
+                            id: `completion-${assignment.id}-${path}`,
                             file_name: fileName,
                             storage_path: path,
-                            source: 'Completion',
                             created_at: assignment.completed_at || assignment.updated_at,
+                            source: 'Completion',
+                            job_process_name: assignment.job_process?.process_lookup?.name || assignment.job_process?.process?.name,
+                            job_process_id: assignment.job_process_id,
                         })
                     })
                 }
             })
         }
-    } catch {
-        // ignore
-    }
+    } catch (e) { console.error('Error fetching completion attachments:', e) }
 
-    return dedupeByStoragePath(all)
+    // 3. Fetch Time Log attachments
+    try {
+        const query = jobId ? `job_id=${jobId}` : `job_process_id=${jobProcessId}`
+        const teRes = await fetch(`/api/time-entries?${query}`)
+        const teData = await teRes.json()
+        if (teData.success && teData.data) {
+            teData.data.forEach((entry: any) => {
+                if (entry.attachments && Array.isArray(entry.attachments)) {
+                    entry.attachments.forEach((path: string) => {
+                        const fileName = getFileNameFromPath(path);
+                        all.push({
+                            id: `timelog-${entry.id}-${path}`,
+                            file_name: fileName,
+                            storage_path: path,
+                            created_at: entry.end_time || entry.start_time,
+                            source: 'Time Log',
+                            job_process_name: entry.job_process?.process_lookup?.name || entry.job_process?.process?.name,
+                            job_process_id: entry.job_process_id,
+                            employee_name: entry.employee?.full_name,
+                        })
+                    })
+                }
+            })
+        }
+    } catch (e) { console.error('Error fetching time log attachments:', e) }
+
+    return dedupeByStoragePath(all).sort((a, b) => {
+        const da = a.created_at ? new Date(a.created_at).getTime() : 0
+        const db = b.created_at ? new Date(b.created_at).getTime() : 0
+        return db - da // Newest first
+    })
+}
+
+/** Legacy wrapper to keep existing code working */
+export async function fetchAggregatedProcessAttachments(
+    jobProcessId: string,
+    options?: FetchAggregatedOptions
+): Promise<AggregatedAttachmentItem[]> {
+    return fetchUnifiedAttachments({ jobProcessId }, options)
 }
 
 export type AttachmentSummaryMap = Record<string, { count: number; hasAttachments: boolean }>
@@ -190,4 +209,16 @@ export async function getAttachmentSummaryForJobProcessIds(
         result[id] = { count, hasAttachments: count > 0 }
     }
     return result
+}
+
+/** Extract filename from path, handling our unique prefix and fallback for old files */
+function getFileNameFromPath(path: string): string {
+    const raw = path.split('/').pop() || 'attachment';
+    // If it contains our unique separator, use the second part
+    if (raw.includes('___')) {
+        return raw.split('___').slice(1).join('___');
+    }
+    // Fallback for legacy randomized names: if it looks like timestamp-random_abcd...
+    // we can't do much, so just return it as is.
+    return raw;
 }

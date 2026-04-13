@@ -10,7 +10,7 @@ import { useState, useEffect } from "react";
 import { AssignmentProgressSlider } from "@/components/jobs/AssignmentProgressSlider";
 import { CommentSection } from "@/components/comments/CommentSection";
 import { FileUpload } from "@/components/attachments/FileUpload";
-import { AttachmentList } from "@/components/attachments/AttachmentList";
+import { UnifiedAttachmentList } from "@/components/attachments/UnifiedAttachmentList";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
@@ -197,9 +197,10 @@ export function ProcessDetailsDialog({ open, onClose, process, onUpdate }: Proce
                             <FileText className="h-4 w-4 text-muted-foreground" />
                             <p className="text-sm font-medium">Attachments</p>
                         </div>
-                        <AttachmentList jobId={localProcess.job?.id} refreshTrigger={refreshAttachments} />
+                        <UnifiedAttachmentList jobProcessId={localProcess.id} refreshTrigger={refreshAttachments} />
                         <FileUpload
                             jobId={localProcess.job?.id}
+                            jobProcessId={localProcess.id}
                             onUploadComplete={() => setRefreshAttachments(prev => prev + 1)}
                         />
                     </div>

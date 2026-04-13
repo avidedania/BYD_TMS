@@ -17,7 +17,7 @@ import { StopTimerDialog } from "./StopTimerDialog";
 import { SelectProcessDialog } from "./SelectProcessDialog";
 import { SelectSubtaskDialog } from "./SelectSubtaskDialog";
 import { FileUpload } from "@/components/attachments/FileUpload";
-import { AttachmentList } from "@/components/attachments/AttachmentList";
+import { UnifiedAttachmentList } from "@/components/attachments/UnifiedAttachmentList";
 import { CommentSection } from "@/components/comments/CommentSection";
 import { format } from "date-fns";
 import {
@@ -632,10 +632,11 @@ export function TaskDetailsDialog({ open, onClose, task, viewMode = 'admin', onU
                             <p className="text-sm font-medium">Attachments</p>
                         </div>
                         <div className="space-y-4">
-                            <AttachmentList taskId={localTask.id} refreshTrigger={refreshAttachments} />
+                            <UnifiedAttachmentList taskId={localTask.id} refreshTrigger={refreshAttachments} />
                             {viewMode !== 'client' && (
                                 <FileUpload
-                                    taskId={localTask.id}
+                                    jobProcessId={localTask.id}
+                                    jobId={localTask.job?.id}
                                     onUploadComplete={() => setRefreshAttachments(prev => prev + 1)}
                                 />
                             )}

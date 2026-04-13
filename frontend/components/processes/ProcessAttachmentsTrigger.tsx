@@ -135,9 +135,16 @@ export function ProcessAttachmentsTrigger({
                                                 <span className="truncate w-full text-left font-medium">
                                                     {att.file_name}
                                                 </span>
-                                                <span className="text-xs text-muted-foreground font-normal">
-                                                    {att.source}
-                                                </span>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-[10px] text-muted-foreground font-normal uppercase tracking-wider">
+                                                        {att.source}
+                                                    </span>
+                                                    {att.job_process_name && att.source !== 'Process' && (
+                                                        <span className="text-[10px] text-muted-foreground/60 truncate">
+                                                            · {att.job_process_name}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </a>
                                         </DropdownMenuItem>
                                     )

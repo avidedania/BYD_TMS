@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import type { MouseEvent } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAssignmentsRealtime } from "@/hooks/use-realtime-subscription";
 
 interface Assignment {
     id: string;
@@ -19,49 +20,49 @@ export function PendingProcessMarquee() {
     const [loading, setLoading] = useState(true);
     const containerRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        const fetchAssignments = async () => {
-            if (!user?.id) { setLoading(false); return; }
-            try {
-                const res = await fetch(`/api/job-process-assignments`);
-                const data = await res.json();
-                if (data.success && data.data) {
-                    const pending = data.data.filter((a: any) => a.status === "pending");
-                    setPendingAssignments(pending);
-                }
-            } catch (error) {
-                console.error("Error fetching assignments for marquee:", error);
-            } finally {
-                setLoading(false);
+    const fetchAssignments = useCallback(async () => {
+        if (!user?.id) { 
+            setLoading(false); 
+            return; 
+        }
+        try {
+            // Explicitly filter by contributor_id to ensure personal count
+            // even if the user is an admin viewing the contributor dashboard.
+            const res = await fetch(`/api/job-process-assignments?contributor_id=${user.id}`);
+            const data = await res.json();
+            if (data.success && data.data) {
+                const pending = data.data.filter((a: any) => a.status === "pending" || !a.status);
+                setPendingAssignments(pending);
             }
-        };
+        } catch (error) {
+            console.error("Error fetching assignments for marquee:", error);
+        } finally {
+            setLoading(false);
+        }
+    }, [user?.id]);
 
+    useEffect(() => {
         fetchAssignments();
+        // Periodic fallback refresh every minute
         const interval = setInterval(fetchAssignments, 60_000);
         return () => clearInterval(interval);
-    }, [user?.id]);
+    }, [fetchAssignments]);
 
-    // Listen for assignment/timer events to refresh
+    // REAL-TIME: Automatically refresh when assignments change in the database
+    useAssignmentsRealtime(fetchAssignments, !!user?.id);
+
+    // Listen for custom assignment/timer events for immediate local refresh
     useEffect(() => {
-        const refresh = () => {
-            if (!user?.id) return;
-            fetch(`/api/job-process-assignments`)
-                .then(r => r.json())
-                .then(data => {
-                    if (data.success && data.data) {
-                        setPendingAssignments(data.data.filter((a: any) => a.status === "pending"));
-                    }
-                })
-                .catch(() => {});
-        };
-
-        window.addEventListener("timer-started", refresh);
-        window.addEventListener("timer-stopped", refresh);
+        window.addEventListener("timer-started", fetchAssignments);
+        window.addEventListener("timer-stopped", fetchAssignments);
+        window.addEventListener("assignment-updated", fetchAssignments);
+        
         return () => {
-            window.removeEventListener("timer-started", refresh);
-            window.removeEventListener("timer-stopped", refresh);
+            window.removeEventListener("timer-started", fetchAssignments);
+            window.removeEventListener("timer-stopped", fetchAssignments);
+            window.removeEventListener("assignment-updated", fetchAssignments);
         };
-    }, [user?.id]);
+    }, [fetchAssignments]);
 
     if (loading || pendingAssignments.length === 0) return null;
 

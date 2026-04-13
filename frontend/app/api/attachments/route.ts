@@ -54,6 +54,7 @@ export async function POST(request: NextRequest) {
 
         const schema = z.object({
             job_id: z.string().uuid(),
+            job_process_id: z.string().uuid().optional().nullable(),
             file_name: z.string().min(1),
             file_size: z.number().int().nonnegative(),
             file_type: z.string(),

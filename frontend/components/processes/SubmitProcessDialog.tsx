@@ -155,8 +155,8 @@ export function SubmitProcessDialog({
         const uploadedPaths: string[] = [];
 
         for (const { file } of files) {
-            const fileExt = file.name.split('.').pop();
-            const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+            const originalName = file.name;
+            const fileName = `${Date.now()}___${originalName}`;
             const filePath = `process-submissions/${assignmentId}/${fileName}`;
 
             const { error } = await supabase.storage
@@ -267,6 +267,8 @@ export function SubmitProcessDialog({
             const data = await response.json();
             if (data.success) {
                 toast.success("Process marked as completed!");
+                // Alert other components (like the Marquee) to refresh
+                window.dispatchEvent(new CustomEvent('assignment-updated'));
                 setNotes("");
                 setFiles([]);
                 onOpenChange(false);

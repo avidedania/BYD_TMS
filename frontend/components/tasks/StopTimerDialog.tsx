@@ -45,8 +45,8 @@ export function StopTimerDialog({ open, onClose, onConfirm, loading = false, tas
             setUploading(true);
             try {
                 const supabase = createClient();
-                const fileExt = file.name.split('.').pop();
-                const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
+                const originalName = file.name;
+                const fileName = `${Date.now()}___${originalName}`;
                 const filePath = `timer-uploads/${fileName}`;
 
                 const { error: uploadError } = await supabase.storage
