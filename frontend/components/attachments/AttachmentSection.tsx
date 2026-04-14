@@ -19,10 +19,11 @@ interface Attachment {
 
 interface AttachmentSectionProps {
     taskId?: string;
+    jobProcessId?: string;
     jobId?: string;
 }
 
-export function AttachmentSection({ taskId, jobId }: AttachmentSectionProps) {
+export function AttachmentSection({ taskId, jobProcessId, jobId }: AttachmentSectionProps) {
     const [attachments, setAttachments] = useState<Attachment[]>([]);
     const [loading, setLoading] = useState(true);
     const [currentUserId, setCurrentUserId] = useState<string>("");
@@ -73,7 +74,7 @@ export function AttachmentSection({ taskId, jobId }: AttachmentSectionProps) {
             <CardContent className="space-y-4">
                 {/* File Upload */}
                 <FileUpload
-                    taskId={taskId}
+                    jobProcessId={jobProcessId || taskId}
                     jobId={jobId}
                     onUploadComplete={fetchAttachments}
                 />

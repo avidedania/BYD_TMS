@@ -4,7 +4,6 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service'
 import { getContributorColumnName } from '@/lib/job-process-assignments'
 import { getAttachmentSummaryForJobProcessIds } from '@/lib/process-attachments'
-import { getCurrentUserInfo, logActivity } from '@/lib/activity-logger'
 import { recordApiMetric } from '@/lib/metrics'
 
 const createRevisionSchema = z.object({
@@ -367,28 +366,6 @@ export async function POST(request: Request) {
                     { status: 500 }
                 )
             }
-        }
-
-        const userInfo = await getCurrentUserInfo()
-        if (userInfo) {
-            await logActivity({
-                user_id: userInfo.id,
-                user_type: userInfo.type,
-                action: 'revision_created',
-                entity_type: 'job_process',
-                entity_id: newRow.id,
-                entity_name: `Revision ${newRow.revision_number ?? ''}`.trim(),
-                description: `Created revision ${newRow.revision_number ?? ''} for job process ${originalIdToCount}`.trim(),
-                metadata: {
-                    source_job_process_id: revision_of_job_process_id,
-                    original_job_process_id: originalIdToCount,
-                    revision_job_process_id: newRow.id,
-                    revision_number: newRow.revision_number,
-                    job_id: newRow.job_id,
-                    process_lookup_id: newRow.process_lookup_id ?? null,
-                    process_id: newRow.process_id ?? null,
-                },
-            })
         }
 
         return NextResponse.json({ success: true, data: newRow })

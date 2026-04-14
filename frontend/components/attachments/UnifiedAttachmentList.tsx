@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 interface UnifiedAttachmentListProps {
     jobId?: string;
     jobProcessId?: string;
+    taskId?: string;
     refreshTrigger?: number;
     showUploadButton?: boolean; // Prop to optionally show an upload button integrated
 }
