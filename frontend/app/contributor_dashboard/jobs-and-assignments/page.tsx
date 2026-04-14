@@ -567,14 +567,15 @@ export default function JobsAndAssignmentsPage() {
         }
     };
 
-    const filteredProcesses = processCatalog.filter((process) => {
-        const matchesSearch = !processSearch.trim() || [process.name, process.description || ""]
-            .join(" ")
-            .toLowerCase()
-            .includes(processSearch.trim().toLowerCase());
-        const matchesSequence = processSequenceFilter === "all" || String(process.sequence_number) === processSequenceFilter;
-        return matchesSearch && matchesSequence;
-    });
+    const filteredProcesses = processCatalog
+        .filter((process) => {
+            const matchesSearch =
+                process.name.toLowerCase().includes(processSearch.toLowerCase()) ||
+                (process.description && process.description.toLowerCase().includes(processSearch.toLowerCase()));
+            const matchesSequence = processSequenceFilter === "all" || String(process.sequence_number) === processSequenceFilter;
+            return matchesSearch && matchesSequence;
+        })
+        .sort((a, b) => (a.sequence_number || 0) - (b.sequence_number || 0));
     const processSequenceOptions = Array.from(new Set(processCatalog.map((p) => p.sequence_number)))
         .sort((a, b) => a - b);
 
@@ -1489,6 +1490,7 @@ export default function JobsAndAssignmentsPage() {
                         }}
                         process={selectedProcess}
                         onProcessSaved={fetchProcessCatalog}
+                        nextSequenceNumber={processCatalog.length > 0 ? Math.max(...processCatalog.map(p => p.sequence_number || 0)) + 1 : 1}
                     />
 
                     <DeleteConfirmDialog
