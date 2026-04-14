@@ -186,20 +186,6 @@ export function TimeLogsDialog({
                         </div>
                     </div>
 
-                    {/* Active Session */}
-                    {activeEntry && (
-                        <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-3">
-                            <div className="flex items-center gap-2 mb-1">
-                                <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
-                                <span className="text-sm font-medium text-green-700 dark:text-green-400">
-                                    Active Session
-                                </span>
-                            </div>
-                            <p className="text-sm text-muted-foreground">
-                                Started {formatDateTime(activeEntry.start_time)}
-                            </p>
-                        </div>
-                    )}
 
                     {/* Time Entries List */}
                     <ScrollArea className="flex-1 -mx-6 px-6">

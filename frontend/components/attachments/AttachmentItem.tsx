@@ -19,9 +19,10 @@ interface AttachmentItemProps {
     attachment: Attachment;
     currentUserId: string;
     onDelete: () => void;
+    allowDeleteAll?: boolean;
 }
 
-export function AttachmentItem({ attachment, currentUserId, onDelete }: AttachmentItemProps) {
+export function AttachmentItem({ attachment, currentUserId, onDelete, allowDeleteAll }: AttachmentItemProps) {
     const { toast } = useToast();
     const isOwner = attachment.uploaded_by === currentUserId;
 
@@ -126,7 +127,7 @@ export function AttachmentItem({ attachment, currentUserId, onDelete }: Attachme
                 >
                     <Download className="h-4 w-4" />
                 </Button>
-                {isOwner && (
+                {(isOwner || allowDeleteAll) && (
                     <Button
                         variant="ghost"
                         size="icon"

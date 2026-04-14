@@ -335,17 +335,6 @@ export function JobDetailsDialog({ open, onClose, job }: JobDetailsDialogProps) 
                                 />
                             </div>
                         </div>
-                        <Separator />
-
-                        {/* Job Comments Section */}
-                        <div>
-                            <div className="flex items-center gap-2 mb-4">
-                                <MessageSquare className="h-4 w-4 text-muted-foreground" />
-                                <p className="text-sm font-medium">Comments</p>
-                            </div>
-                            <CommentSection jobId={displayJob.id} />
-                        </div>
-                        <Separator />
 
                         {/* Contributor Assignments - Detailed view with assignments */}
                         {displayJob.job_processes && displayJob.job_processes.length > 0 && displayJob.job_processes.some((jp: any) => jp.assignments && jp.assignments.length > 0) && (
