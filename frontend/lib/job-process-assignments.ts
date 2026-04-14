@@ -15,6 +15,10 @@ export async function getContributorColumnName(supabase: any): Promise<string> {
   const rows = Array.isArray(data) ? data : data ? [data] : []
   if (rows.length > 0 && rows[0] && typeof rows[0] === 'object') {
     const row = rows[0] as Record<string, unknown>
+    // Check which column actually HAS data (not NULL), prefer contributor_id
+    if ('contributor_id' in row && row.contributor_id !== null) return 'contributor_id'
+    if ('employee_id' in row && row.employee_id !== null) return 'employee_id'
+    // If both are null, still prefer contributor_id for new writes
     if ('contributor_id' in row) return 'contributor_id'
     if ('employee_id' in row) return 'employee_id'
   }
