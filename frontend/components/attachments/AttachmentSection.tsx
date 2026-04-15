@@ -6,6 +6,13 @@ import { UnifiedAttachmentList } from "./UnifiedAttachmentList";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Paperclip } from "lucide-react";
 
+interface Attachment {
+    id: string;
+    name: string;
+    url: string;
+    createdAt: string;
+}
+
 interface AttachmentSectionProps {
     taskId?: string;
     jobProcessId?: string;
@@ -13,10 +20,11 @@ interface AttachmentSectionProps {
     allowDeleteAll?: boolean;
 }
 
-export function AttachmentSection({ taskId, jobProcessId, jobId }: AttachmentSectionProps) {
+export function AttachmentSection({ taskId, jobProcessId, jobId, allowDeleteAll }: AttachmentSectionProps) {
     const [attachments, setAttachments] = useState<Attachment[]>([]);
     const [loading, setLoading] = useState(true);
     const [currentUserId, setCurrentUserId] = useState<string>("");
+    const [refreshTrigger, setRefreshTrigger] = useState(0);
 
     const fetchAttachments = async () => {
         try {
@@ -26,6 +34,13 @@ export function AttachmentSection({ taskId, jobProcessId, jobId }: AttachmentSec
 
             const response = await fetch(`/api/attachments?${params.toString()}`);
             const data = await response.json();
+            setAttachments(data);
+        } catch (error) {
+            console.error("Failed to fetch attachments:", error);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const handleUploadComplete = () => {
         setRefreshTrigger(prev => prev + 1);
