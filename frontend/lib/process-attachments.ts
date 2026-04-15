@@ -15,6 +15,8 @@ export interface AggregatedAttachmentItem {
     uploaded_by?: string
     source: AggregatedAttachmentSource
     job_process_name?: string // Added to show which stage it belongs to
+    job_process_id?: string
+    employee_name?: string
 }
 
 export function getPublicAttachmentUrl(storagePath: string): string {

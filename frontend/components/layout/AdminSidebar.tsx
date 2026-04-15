@@ -14,7 +14,6 @@ import {
     X,
     Settings,
     Clock,
-    Activity,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -67,12 +66,6 @@ const sidebarItems: SidebarItem[] = [
         title: "Time Tracking",
         href: "/admin_dashboard/time-tracking",
         icon: Clock,
-    },
-    {
-        type: "link",
-        title: "Activity Log",
-        href: "/admin_dashboard/activity",
-        icon: Activity,
     },
 ];
 

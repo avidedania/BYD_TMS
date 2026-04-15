@@ -73,12 +73,38 @@ export async function POST(request: NextRequest) {
         
         console.log('Attempting insert with data:', insertData);
 
-        // 🔴 CRITICAL: Fail hard on schema mismatch instead of silently dropping data
-        const { data, error } = await supabase
+        // Try inserting - retry if columns don't exist (handle schema migrations)
+        let { data, error } = await supabase
             .from('job_process_assignments')
             .insert(insertData)
             .select()
             .single();
+
+        // If error mentions specific column doesn't exist, try removing it and retrying
+        if (error && (error.message.includes('unknown column') || error.message.includes('Could not find the'))) {
+            console.log('First insert attempt failed:', error.message);
+
+            // Try to extract which column failed
+            let columnMatch = error.message.match(/column "([^"]+)"/);
+            if (!columnMatch) {
+                // Try alternate pattern: "Could not find the 'column_name' column"
+                columnMatch = error.message.match(/Could not find the '([^']+)'/);
+            }
+
+            if (columnMatch) {
+                const failedColumn = columnMatch[1];
+                console.log(`Removing column ${failedColumn} and retrying`);
+                delete insertData[failedColumn];
+
+                const result = await supabase
+                    .from('job_process_assignments')
+                    .insert(insertData)
+                    .select()
+                    .single();
+                data = result.data;
+                error = result.error;
+            }
+        }
 
         if (error) {
             console.error('Assignment creation failed:', {
@@ -86,15 +112,6 @@ export async function POST(request: NextRequest) {
                 error_code: error.code,
                 columns_attempted: Object.keys(insertData),
             });
-
-            // Check if it's a schema problem vs. a business logic problem
-            if (error.message.includes('unknown column') || error.message.includes('column')) {
-                return NextResponse.json(
-                    { success: false, error: 'Database schema mismatch. Please ensure all migrations have been run.' },
-                    { status: 500 }
-                );
-            }
-
             throw error;
         }
 

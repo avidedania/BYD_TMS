@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { debounce } from "lodash";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, Briefcase, CheckSquare, Clock, BookOpen, ArrowRight, Calendar, User, FileText, Plus, AlertTriangle } from "lucide-react";
-import { ActivityLogItem } from "@/components/activity/ActivityLogItem";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { DashboardCharts } from "@/components/dashboard/dashboard-charts";
@@ -19,7 +18,6 @@ import { getJobProcessDisplayName } from "@/lib/process-display";
 
 
 export default function AdminDashboardPage() {
-    const [recentLogs, setRecentLogs] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [showWorkflowGuide, setShowWorkflowGuide] = useState(false);
     const [activeProcesses, setActiveProcesses] = useState<any[]>([]);
@@ -35,15 +33,14 @@ export default function AdminDashboardPage() {
 
     useEffect(() => {
         // Load all data in parallel for better performance
-        Promise.all([fetchRecentActivity(), fetchStats(), fetchActiveProcesses()]);
+        Promise.all([fetchStats(), fetchActiveProcesses()]);
     }, []);
 
-    // Debounced realtime refresh — prevents firing 3 API calls per DB event
+    // Debounced realtime refresh — prevents firing multiple API calls per DB event
     const debouncedRefreshRef = useRef(
         debounce(() => {
             fetchStats();
             fetchActiveProcesses();
-            fetchRecentActivity();
         }, 2000)
     );
 
@@ -85,20 +82,6 @@ export default function AdminDashboardPage() {
             console.error('Error fetching processes:', error);
         } finally {
             setLoadingProcesses(false);
-        }
-    };
-
-    const fetchRecentActivity = async () => {
-        try {
-            const response = await fetch('/api/activity-logs?limit=5');
-            const data = await response.json();
-            if (data.success) {
-                setRecentLogs(data.data);
-            }
-        } catch (error) {
-            console.error('Error fetching recent activity:', error);
-        } finally {
-            setLoading(false);
         }
     };
 
@@ -305,38 +288,6 @@ export default function AdminDashboardPage() {
                         </div>
                     )}
 
-                    {/* Recent Activity */}
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between">
-                            <div>
-                                <CardTitle>Recent Activity</CardTitle>
-                                <CardDescription>Latest updates and changes</CardDescription>
-                            </div>
-                            <Link href="/admin_dashboard/activity">
-                                <Button variant="outline" size="sm">View All</Button>
-                            </Link>
-                        </CardHeader>
-                        <CardContent>
-                            {loading ? (
-                                <div className="text-center py-8 text-muted-foreground">
-                                    <Clock className="h-12 w-12 mx-auto mb-2 opacity-50 animate-spin" />
-                                    <p>Loading activity...</p>
-                                </div>
-                            ) : recentLogs.length === 0 ? (
-                                <div className="text-center py-8 text-muted-foreground">
-                                    <Clock className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                                    <p>No recent activity</p>
-                                    <p className="text-sm mt-2">Activity will appear here when users perform actions</p>
-                                </div>
-                            ) : (
-                                <div className="space-y-3">
-                                    {recentLogs.map((log) => (
-                                        <ActivityLogItem key={log.id} log={log} />
-                                    ))}
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
                 </div>
 
                 {/* Right Column - Quick Actions & Reporting */}

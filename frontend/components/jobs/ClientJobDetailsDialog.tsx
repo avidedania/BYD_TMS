@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, FileText, Calendar, Briefcase, CheckCircle, CheckCircle2, Circle, MessageSquare, Paperclip, XCircle } from "lucide-react";
 
 import {
     Dialog,
@@ -12,7 +12,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { UnifiedAttachmentList } from "@/components/attachments/UnifiedAttachmentList";
-import { Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";

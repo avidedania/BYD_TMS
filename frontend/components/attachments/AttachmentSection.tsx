@@ -8,12 +8,24 @@ import { Paperclip } from "lucide-react";
 
 interface AttachmentSectionProps {
     taskId?: string;
+    jobProcessId?: string;
     jobId?: string;
     allowDeleteAll?: boolean;
 }
 
-export function AttachmentSection({ taskId, jobId, allowDeleteAll }: AttachmentSectionProps) {
-    const [refreshTrigger, setRefreshTrigger] = useState(0);
+export function AttachmentSection({ taskId, jobProcessId, jobId }: AttachmentSectionProps) {
+    const [attachments, setAttachments] = useState<Attachment[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [currentUserId, setCurrentUserId] = useState<string>("");
+
+    const fetchAttachments = async () => {
+        try {
+            const params = new URLSearchParams();
+            if (taskId) params.append("task_id", taskId);
+            if (jobId) params.append("job_id", jobId);
+
+            const response = await fetch(`/api/attachments?${params.toString()}`);
+            const data = await response.json();
 
     const handleUploadComplete = () => {
         setRefreshTrigger(prev => prev + 1);
@@ -33,7 +45,7 @@ export function AttachmentSection({ taskId, jobId, allowDeleteAll }: AttachmentS
             <CardContent className="space-y-4">
                 {/* File Upload */}
                 <FileUpload
-                    taskId={taskId}
+                    jobProcessId={jobProcessId || taskId}
                     jobId={jobId}
                     onUploadComplete={handleUploadComplete}
                 />
