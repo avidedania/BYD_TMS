@@ -445,7 +445,9 @@ export default function TeamWorkPage() {
                                 <p className="text-muted-foreground">No processes in this job</p>
                             </div>
                         ) : (
-                            selectedJob.job_processes.map(process => {
+                            [...selectedJob.job_processes]
+                                .sort((a, b) => (a.process?.sequence_number || 0) - (b.process?.sequence_number || 0))
+                                .map(process => {
                                 const assignments = process.assignments || [];
                                 const primaryAssignment = assignments[0];
                                 const status = primaryAssignment?.status || 'pending';

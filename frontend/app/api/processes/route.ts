@@ -76,7 +76,7 @@ export async function GET(request: Request) {
     }
 }
 
-// POST /api/processes - Create a new process
+// POST /api/processes - Create a new process with automatic shifting
 export async function POST(request: Request) {
     try {
         const access = await ensureProcessAccess()
@@ -84,8 +84,22 @@ export async function POST(request: Request) {
 
         const body = await request.json()
         const validatedData = createProcessSchema.parse(body)
+        const targetSeq = validatedData.sequence_number
 
         const supabase = createServiceRoleClient()
+
+        // 1. Shift others up to make room
+        // We'll perform an explicit update to be safe since RPC might not exist
+        const { data: toShift } = await supabase
+            .from('processes')
+            .select('id, sequence_number')
+            .gte('sequence_number', targetSeq)
+
+        if (toShift && toShift.length > 0) {
+            await Promise.all(toShift.map(o => 
+                supabase.from('processes').update({ sequence_number: o.sequence_number + 1 }).eq('id', o.id)
+            ))
+        }
 
         const { data: processRecord, error } = await supabase
             .from('processes')
@@ -101,22 +115,11 @@ export async function POST(request: Request) {
         }, { status: 201 })
     } catch (error: any) {
         console.error('Error creating process:', error)
-
-        if (error instanceof z.ZodError) {
-            return NextResponse.json(
-                { success: false, error: error.issues[0].message },
-                { status: 400 }
-            )
-        }
-
-        return NextResponse.json(
-            { success: false, error: error.message },
-            { status: 500 }
-        )
+        return NextResponse.json({ success: false, error: error.message }, { status: 500 })
     }
 }
 
-// PUT /api/processes - Update a process
+// PUT /api/processes - Update a process with shifting
 export async function PUT(request: Request) {
     try {
         const access = await ensureProcessAccess()
@@ -125,16 +128,34 @@ export async function PUT(request: Request) {
         const body = await request.json()
         const { id, ...updateData } = body
 
-        if (!id) {
-            return NextResponse.json(
-                { success: false, error: 'Process ID is required' },
-                { status: 400 }
-            )
-        }
+        if (!id) return NextResponse.json({ success: false, error: 'Process ID is required' }, { status: 400 })
 
         const validatedData = updateProcessSchema.parse(updateData)
-
         const supabase = createServiceRoleClient()
+
+        // Get current state to check if sequence changed
+        const { data: current } = await supabase.from('processes').select('sequence_number').eq('id', id).single()
+        
+        if (current && validatedData.sequence_number && validatedData.sequence_number !== current.sequence_number) {
+            const oldSeq = current.sequence_number
+            const newSeq = validatedData.sequence_number
+
+            if (newSeq < oldSeq) {
+                // Moving UP (e.g. 5 -> 2)
+                // Shift 2,3,4 to 3,4,5
+                const { data: toShift } = await supabase.from('processes').select('id, sequence_number').gte('sequence_number', newSeq).lt('sequence_number', oldSeq)
+                if (toShift) {
+                    await Promise.all(toShift.map(s => supabase.from('processes').update({ sequence_number: s.sequence_number + 1 }).eq('id', s.id)))
+                }
+            } else {
+                // Moving DOWN (e.g. 2 -> 5)
+                // Shift 3,4,5 to 2,3,4
+                const { data: toShift } = await supabase.from('processes').select('id, sequence_number').gt('sequence_number', oldSeq).lte('sequence_number', newSeq)
+                if (toShift) {
+                    await Promise.all(toShift.map(s => supabase.from('processes').update({ sequence_number: s.sequence_number - 1 }).eq('id', s.id)))
+                }
+            }
+        }
 
         const { data: processRecord, error } = await supabase
             .from('processes')
@@ -145,28 +166,14 @@ export async function PUT(request: Request) {
 
         if (error) throw error
 
-        return NextResponse.json({
-            success: true,
-            data: processRecord,
-        })
+        return NextResponse.json({ success: true, data: processRecord })
     } catch (error: any) {
         console.error('Error updating process:', error)
-
-        if (error instanceof z.ZodError) {
-            return NextResponse.json(
-                { success: false, error: error.issues[0].message },
-                { status: 400 }
-            )
-        }
-
-        return NextResponse.json(
-            { success: false, error: error.message },
-            { status: 500 }
-        )
+        return NextResponse.json({ success: false, error: error.message }, { status: 500 })
     }
 }
 
-// DELETE /api/processes - Delete a process
+// DELETE /api/processes - Delete a process and close gap
 export async function DELETE(request: Request) {
     try {
         const access = await ensureProcessAccess()
@@ -174,32 +181,27 @@ export async function DELETE(request: Request) {
 
         const { searchParams } = new URL(request.url)
         const id = searchParams.get('id')
-
-        if (!id) {
-            return NextResponse.json(
-                { success: false, error: 'Process ID is required' },
-                { status: 400 }
-            )
-        }
+        if (!id) return NextResponse.json({ success: false, error: 'Process ID is required' }, { status: 400 })
 
         const supabase = createServiceRoleClient()
 
-        const { error } = await supabase
-            .from('processes')
-            .delete()
-            .eq('id', id)
+        // Get sequence before deleting
+        const { data: current } = await supabase.from('processes').select('sequence_number').eq('id', id).single()
 
-        if (error) throw error
+        const { error: deleteError } = await supabase.from('processes').delete().eq('id', id)
+        if (deleteError) throw deleteError
 
-        return NextResponse.json({
-            success: true,
-            message: 'Process deleted successfully'
-        })
+        if (current) {
+            // Close gap: Shift everything > deletedSeq down
+            const { data: toShift } = await supabase.from('processes').select('id, sequence_number').gt('sequence_number', current.sequence_number)
+            if (toShift) {
+                await Promise.all(toShift.map(s => supabase.from('processes').update({ sequence_number: s.sequence_number - 1 }).eq('id', s.id)))
+            }
+        }
+
+        return NextResponse.json({ success: true, message: 'Process deleted successfully' })
     } catch (error: any) {
         console.error('Error deleting process:', error)
-        return NextResponse.json(
-            { success: false, error: error.message },
-            { status: 500 }
-        )
+        return NextResponse.json({ success: false, error: error.message }, { status: 500 })
     }
 }

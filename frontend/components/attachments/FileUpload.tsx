@@ -122,11 +122,11 @@ export function FileUpload({ jobProcessId, jobId, onUploadComplete }: FileUpload
             {files.length > 0 && (
                 <div className="space-y-2">
                     {files.map((file, index) => (
-                        <div key={index} className="flex items-center justify-between p-2 bg-muted/30 rounded-md border">
-                            <div className="flex items-center gap-2 overflow-hidden">
+                        <div key={index} className="flex items-center justify-between p-2 bg-muted/30 rounded-md border overflow-hidden">
+                            <div className="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
                                 <File className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
                                 <span className="text-sm truncate">{file.name}</span>
-                                <span className="text-xs text-muted-foreground">
+                                <span className="text-xs text-muted-foreground shrink-0">
                                     ({(file.size / 1024 / 1024).toFixed(2)} MB)
                                 </span>
                             </div>

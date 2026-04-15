@@ -399,46 +399,48 @@ export function AddEditJobDialog({
                             </div>
                         </div>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="client_id">Client *</Label>
-                            <Select
-                                value={formData.client_id}
-                                onValueChange={(value) => setFormData({ ...formData, client_id: value })}
-                                disabled={loading || isEdit}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select client" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {clients.map((client) => (
-                                        <SelectItem key={client.id} value={client.id}>
-                                            {client.company_name} - {client.full_name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            {isEdit && (
-                                <p className="text-xs text-muted-foreground">Client cannot be changed after job creation</p>
-                            )}
-                        </div>
+                        <div className="col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="space-y-2 min-w-0">
+                                <Label htmlFor="client_id">Client *</Label>
+                                <Select
+                                    value={formData.client_id}
+                                    onValueChange={(value) => setFormData({ ...formData, client_id: value })}
+                                    disabled={loading || isEdit}
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select client" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {clients.map((client) => (
+                                            <SelectItem key={client.id} value={client.id}>
+                                                {client.company_name} - {client.full_name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {isEdit && (
+                                    <p className="text-xs text-muted-foreground">Client cannot be changed after job creation</p>
+                                ) || <div className="h-4" />}
+                            </div>
 
-                        <div className="space-y-2">
-                            <Label htmlFor="status">Status</Label>
-                            <Select
-                                value={formData.status}
-                                onValueChange={(value) => setFormData({ ...formData, status: value })}
-                                disabled={loading}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="active">Active</SelectItem>
-                                    <SelectItem value="on_hold">On Hold</SelectItem>
-                                    <SelectItem value="completed">Completed</SelectItem>
-                                    <SelectItem value="cancelled">Cancelled</SelectItem>
-                                </SelectContent>
-                            </Select>
+                            <div className="space-y-2 min-w-0">
+                                <Label htmlFor="status">Status</Label>
+                                <Select
+                                    value={formData.status}
+                                    onValueChange={(value) => setFormData({ ...formData, status: value })}
+                                    disabled={loading}
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="active">Active</SelectItem>
+                                        <SelectItem value="on_hold">On Hold</SelectItem>
+                                        <SelectItem value="completed">Completed</SelectItem>
+                                        <SelectItem value="cancelled">Cancelled</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
                         </div>
 
                         <div className="space-y-2">
@@ -622,17 +624,11 @@ export function AddEditJobDialog({
                     </DialogFooter>
                 </form>
 
-                {/* Comments Section - Only show for existing jobs */}
-                {isEdit && job?.id && (
-                    <div className="mt-6 pt-6 border-t">
-                        <CommentSection jobId={job.id} />
-                    </div>
-                )}
 
                 {/* Attachments Section - Only show for existing jobs */}
                 {isEdit && job?.id && (
                     <div className="mt-6 pt-6 border-t">
-                        <AttachmentSection jobId={job.id} />
+                        <AttachmentSection jobId={job.id} allowDeleteAll={true} />
                     </div>
                 )}
             </DialogContent>

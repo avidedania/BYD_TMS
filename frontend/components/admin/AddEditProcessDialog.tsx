@@ -189,9 +189,14 @@ export function AddEditProcessDialog({ open, onClose, process, onProcessSaved, n
                                     <FormItem className="flex-1">
                                         <FormLabel>Sequence Number</FormLabel>
                                         <FormControl>
-                                            <Input type="number" min="1" {...field} onChange={e => field.onChange(e.target.value)} />
+                                            <Input 
+                                                type="number" 
+                                                min="1" 
+                                                {...field} 
+                                                onChange={e => field.onChange(Math.max(1, parseInt(e.target.value) || 1))} 
+                                            />
                                         </FormControl>
-                                        <FormDescription>Order in the workflow (1 to 33).</FormDescription>
+                                        <FormDescription>Order in the process workflow.</FormDescription>
                                         <FormMessage />
                                     </FormItem>
                                 )}

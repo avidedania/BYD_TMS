@@ -43,6 +43,7 @@ import {
     History,
     CheckSquare,
     User,
+    Eye,
 } from "lucide-react";
 import { AddEditJobDialog } from "@/components/jobs/AddEditJobDialog";
 import { CreateJobStepperDialog } from "@/components/jobs/CreateJobStepperDialog";
@@ -147,7 +148,6 @@ export default function JobsAndAssignmentsPage() {
     const [jobs, setJobs] = useState<Job[]>([]);
     const [jobsLoading, setJobsLoading] = useState(true);
     const [jobSearch, setJobSearch] = useState("");
-    const [jobStatusFilter, setJobStatusFilter] = useState("all");
     const [jobPriorityFilter, setJobPriorityFilter] = useState("all");
     const [isAddJobOpen, setIsAddJobOpen] = useState(false);
     const [isEditJobOpen, setIsEditJobOpen] = useState(false);
@@ -160,7 +160,6 @@ export default function JobsAndAssignmentsPage() {
         try {
             const params = new URLSearchParams();
             if (jobSearch) params.append("search", jobSearch);
-            if (jobStatusFilter !== "all") params.append("status", jobStatusFilter);
             if (jobPriorityFilter !== "all") params.append("priority", jobPriorityFilter);
             const res = await fetch(`/api/jobs?${params.toString()}`);
             const data = await res.json();
@@ -171,7 +170,7 @@ export default function JobsAndAssignmentsPage() {
         } finally {
             setJobsLoading(false);
         }
-    }, [jobSearch, jobStatusFilter, jobPriorityFilter, toast]);
+    }, [jobSearch, jobPriorityFilter, toast]);
 
     useEffect(() => {
         if (user && canAssignWork) fetchJobs();
@@ -568,14 +567,15 @@ export default function JobsAndAssignmentsPage() {
         }
     };
 
-    const filteredProcesses = processCatalog.filter((process) => {
-        const matchesSearch = !processSearch.trim() || [process.name, process.description || ""]
-            .join(" ")
-            .toLowerCase()
-            .includes(processSearch.trim().toLowerCase());
-        const matchesSequence = processSequenceFilter === "all" || String(process.sequence_number) === processSequenceFilter;
-        return matchesSearch && matchesSequence;
-    });
+    const filteredProcesses = processCatalog
+        .filter((process) => {
+            const matchesSearch =
+                process.name.toLowerCase().includes(processSearch.toLowerCase()) ||
+                (process.description && process.description.toLowerCase().includes(processSearch.toLowerCase()));
+            const matchesSequence = processSequenceFilter === "all" || String(process.sequence_number) === processSequenceFilter;
+            return matchesSearch && matchesSequence;
+        })
+        .sort((a, b) => (a.sequence_number || 0) - (b.sequence_number || 0));
     const processSequenceOptions = Array.from(new Set(processCatalog.map((p) => p.sequence_number)))
         .sort((a, b) => a - b);
 
@@ -635,18 +635,6 @@ export default function JobsAndAssignmentsPage() {
                                         className="pl-9"
                                     />
                                 </div>
-                                <Select value={jobStatusFilter} onValueChange={setJobStatusFilter}>
-                                    <SelectTrigger className="w-full sm:w-[140px]">
-                                        <SelectValue placeholder="Status" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">All Status</SelectItem>
-                                        <SelectItem value="active">Active</SelectItem>
-                                        <SelectItem value="on_hold">On Hold</SelectItem>
-                                        <SelectItem value="completed">Completed</SelectItem>
-                                        <SelectItem value="cancelled">Cancelled</SelectItem>
-                                    </SelectContent>
-                                </Select>
                                 <Select value={jobPriorityFilter} onValueChange={setJobPriorityFilter}>
                                     <SelectTrigger className="w-full sm:w-[140px]">
                                         <SelectValue placeholder="Priority" />
@@ -659,10 +647,9 @@ export default function JobsAndAssignmentsPage() {
                                     </SelectContent>
                                 </Select>
 
-                                {(jobSearch || jobStatusFilter !== "all" || jobPriorityFilter !== "all") && (
+                                {(jobSearch || jobPriorityFilter !== "all") && (
                                     <Button variant="ghost" size="sm" className="h-8" onClick={() => {
                                         setJobSearch("");
-                                        setJobStatusFilter("all");
                                         setJobPriorityFilter("all");
                                     }}>
                                         Clear
@@ -688,9 +675,8 @@ export default function JobsAndAssignmentsPage() {
                                         <TableHeader>
                                             <TableRow>
                                                 <TableHead className="w-[10%] min-w-0 px-2 py-3 text-left">Job Number</TableHead>
-                                                <TableHead className="w-[20%] min-w-0 px-2 py-3 text-left">Job Name</TableHead>
-                                                <TableHead className="w-[17%] min-w-0 px-2 py-3 text-left">Client</TableHead>
-                                                <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">Status</TableHead>
+                                                <TableHead className="w-[25%] min-w-0 px-2 py-3 text-left">Job Name</TableHead>
+                                                <TableHead className="w-[20%] min-w-0 px-2 py-3 text-left">Client</TableHead>
                                                 <TableHead className="w-[8%] min-w-0 px-1 py-3 text-left">Priority</TableHead>
                                                 <TableHead className="w-[11%] min-w-0 px-1 py-3 text-left">% Done</TableHead>
                                                 <TableHead className="w-[18%] min-w-0 px-1 py-3 text-left">Start / End</TableHead>
@@ -713,9 +699,6 @@ export default function JobsAndAssignmentsPage() {
                                                     </TableCell>
                                                     <TableCell className="max-w-0 px-2 py-2 align-middle" title={job.client?.company_name}>
                                                         <span className="line-clamp-2 break-words text-sm sm:truncate sm:whitespace-nowrap">{job.client?.company_name || "-"}</span>
-                                                    </TableCell>
-                                                    <TableCell className="px-1 py-2 align-middle">
-                                                        <Badge variant={jobStatusColors[job.status] as any} className="max-w-full truncate text-[10px] capitalize sm:text-xs">{job.status.replace("_", " ")}</Badge>
                                                     </TableCell>
                                                     <TableCell className="px-1 py-2 align-middle">
                                                         {job.priority ? (
@@ -741,6 +724,17 @@ export default function JobsAndAssignmentsPage() {
                                                     </TableCell>
                                                     <TableCell className="px-1 py-2 text-right align-middle">
                                                         <div className="flex justify-end gap-0.5 sm:gap-2">
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    setSelectedJob(job);
+                                                                    setIsJobDetailsOpen(true);
+                                                                }}
+                                                            >
+                                                                <Eye className="h-4 w-4 text-blue-500" />
+                                                            </Button>
                                                             <Button
                                                                 variant="ghost"
                                                                 size="icon"
@@ -1496,6 +1490,7 @@ export default function JobsAndAssignmentsPage() {
                         }}
                         process={selectedProcess}
                         onProcessSaved={fetchProcessCatalog}
+                        nextSequenceNumber={processCatalog.length > 0 ? Math.max(...processCatalog.map(p => p.sequence_number || 0)) + 1 : 1}
                     />
 
                     <DeleteConfirmDialog

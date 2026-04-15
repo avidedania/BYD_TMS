@@ -179,7 +179,9 @@ export default function ProcessesPage() {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {processes.map((process) => (
+                                    {[...processes]
+                                        .sort((a, b) => (a.sequence_number || 0) - (b.sequence_number || 0))
+                                        .map((process) => (
                                         <TableRow key={process.id}>
                                             <TableCell className="font-medium">{process.sequence_number}</TableCell>
                                             <TableCell className="font-medium">{process.name}</TableCell>
